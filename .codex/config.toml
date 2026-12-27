@@ -1,0 +1,6 @@
+# Cau hinh rieng cho OpenAI Codex (du an NetLens)
+# Khong dung chung file JSON/TOML cau hinh voi Google Antigravity (.agents/*).
+
+model = "gpt-5-codex"
+
+[mcp_servers]

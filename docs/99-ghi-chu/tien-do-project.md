@@ -1,0 +1,28 @@
+# Tiến độ dự án NetLens (Lộ trình 4 Phase — 20 bước)
+
+> Ghi chú: Bảng này bám sát lộ trình NetLens 4 Phase trong `docs/references/NetLens_Tai_Lieu_Thiet_Ke_Va_Lo_Trinh.docx`. Nếu muốn thay bằng mẫu gốc "Code Web Không Khó" thì có thể chỉnh sửa lại sau.
+
+Ký hiệu: `⬜` chưa làm | `🔄` đang làm | `✅` xong
+
+| Bước | Phase / Đợt | Hạng mục công việc | Trạng thái | Ghi chú |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | Phase 1 (Tuần 1–2) | Khởi tạo Git (`main`/`develop`) & app Next.js App Router + TS strict + Tailwind + Lucide + Zod + Vitest | ⬜ | Dùng `npm.cmd` / `npx.cmd` |
+| 2 | Phase 1 (Tuần 1–2) | Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) | ⬜ | Spec hợp đồng dữ liệu |
+| 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ⬜ | Pure TS, xử lý file hỏng/rỗng |
+| 4 | Phase 1 (Tuần 1–2) | Viết `redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + `tests/redactor.test.ts` | ⬜ | Không fix cứng 14 field |
+| 5 | Phase 1 (Tuần 1–2) | Viết `rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server) + `tests/rules.test.ts` | ⬜ | Pure TS, gom `RULES_CONFIG` |
+| 6 | Phase 1 (Tuần 1–2) | Dựng Web Worker `src/workers/analyze.worker.ts` (parse -> redact -> rules ngoài main thread) | ⬜ | Giới hạn client `.har` <= 30 MB |
+| 7 | Phase 1 (Tuần 1–2) | Dựng layout chính & Tab 1 Import / Privacy Redaction Proof (Before vs After) theo tham khảo `figma-ui/` | ⬜ | Merge `feat/core-har` -> `develop` |
+| 8 | Phase 2 (Tuần 3) | Dựng Tab 2: 4 KPI card, bộ lọc, Waterfall tương tác & Span Inspector | ⬜ | Không parse trên main thread |
+| 9 | Phase 2 (Tuần 3) | Viết `explain-parser.ts` (đệ quy cây `PlanNode`) + Luật 4 (`SEQ_SCAN_HEAVY`, `ROW_EST_MISMATCH`) + unit test | ⬜ | Chống chia cho 0 (`estRows = 0`) |
+| 10 | Phase 2 (Tuần 3) | Dựng Tab 3 SQL EXPLAIN Tree bằng React Flow (`@xyflow/react`) + SQL Inspector | ⬜ | Không dính nhãn `.har` cứng; merge `feat/visualizers` |
+| 11 | Phase 3 (Tuần 4) | Viết `summarize.ts` (~180 tokens), `src/lib/ai/prompts.ts`, `src/lib/ai/adapter.ts` & `src/lib/validation.ts` | ⬜ | Zod ép JSON output từ LLM |
+| 12 | Phase 3 (Tuần 4) | Thiết lập PostgreSQL (Neon/Supabase) + Drizzle ORM bảng `snapshots` & Upstash Redis rate-limiter | ⬜ | `nanoid(10)` + `delete_token_hash` SHA-256 |
+| 13 | Phase 3 (Tuần 4) | **Đợt 4 bảo mật / API:** Nạp `cloudflare/security-audit-skill` & rà soát `POST /api/analyze` (<= 8 KB) + `POST/GET/DELETE /api/snapshots` (<= 512 KB, re-scan Redactor lần 2) | ⬜ | Nơi nạp `cloudflare/security-audit-skill` |
+| 14 | Phase 3 (Tuần 4) | Dựng trang `/s/[id]` (Snapshot read-only, cache `ai_result`, xóa bằng `deleteToken`) & modal Share | ⬜ | Test 403/404/413/429 |
+| 15 | Phase 3 (Tuần 4) | Deploy bản Public MVP lên Vercel (kiểm tra env vars, tách `collector/` khỏi build) & merge `main` | ⬜ | Live MVP |
+| 16 | Phase 4 (Tuần 5+) | Dựng `collector/server.ts` chạy riêng local (`localhost:3001`, `POST /api/ingest`, `GET /api/events`, ring buffer 200 dòng) | ⬜ | Không deploy Vercel |
+| 17 | Phase 4 (Tuần 5+) | Dựng UI Local Live Stream (polling 1.5s, demo mode trên Vercel hướng dẫn chạy local) | ⬜ | Tránh CORS/Mixed Content |
+| 18 | Phase 4 (Tuần 5+) | Viết snippet middleware dev (Next.js, Flask, ASP.NET) để gửi log & SQL hooks vào Collector | ⬜ | Cấm gửi Authorization/Cookie |
+| 19 | Phase 4 (Tuần 5+) | Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot) | ⬜ | Đọc `git diff` từng module |
+| 20 | Phase 4 (Tuần 5+) | Bonus (Chrome Extension 1-click), quay GIF demo, hoàn thiện README & hồ sơ CV | ⬜ | Chốt dự án |

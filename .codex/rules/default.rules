@@ -1,0 +1,3 @@
+# Quyen chay lenh shell rieng cho OpenAI Codex (du an NetLens).
+# Luu y: File nay CHI danh cho quy tac execpolicy/allow-deny lenh shell cua Codex.
+# KHONG chep rule code/architecture dang Markdown (.md) tu .agents/rules/ vao day.
