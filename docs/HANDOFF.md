@@ -5,7 +5,8 @@
 ## Đã xong
 - Kiểm tra môi trường Windows PowerShell: `D:\CNTT\Project_NetLent`, Node `v24.15.0`, `npm.cmd` `11.12.1`, `npx.cmd` `11.12.1`, Git `2.47.1.windows.2`, ExecutionPolicy `CurrentUser: RemoteSigned` / `LocalMachine: Restricted`.
 - Dựng khung nhớ dùng chung & cấu hình tách biệt: `AGENTS.md`, `docs/HANDOFF.md`, `docs/99-ghi-chu/tien-do-project.md`, `.gitignore`, `.agents/{mcp_config.json,hooks.json,rules/*}`, `.codex/{config.toml,hooks.json,rules/default.rules}`. Không tạo `GEMINI.md`.
-- Cài/chép 5 skill lẻ vào `.agents/skills/`: `codebase-design`, `diagnosing-bugs`, `handoff`, `simplify-codebase`, `test-value`. *(Skill thứ 6 `impeccable` chưa thấy trong `.agents/skills/` — cần chạy lệnh tương tác `npx.cmd impeccable install --scope=project --no-hooks` để tự chọn harness trỏ vào `.agents/skills/` mà không nhân bản sang `.claude/` hoặc `.agent/`.)*
+- Cài/chép đủ **6 skill** vào `.agents/skills/`: `codebase-design`, `diagnosing-bugs`, `handoff`, `simplify-codebase`, `test-value`, và `impeccable` (`7,923 bytes`) — tổng `SKILL.md` là `41,226 bytes` (`≈ ~10,307 tokens`).
+- Đã có **5 subagent** `impeccable_*.toml` trong `.codex/agents/`: `impeccable_asset_producer.toml`, `impeccable_documenter.toml`, `impeccable_finish_reviewer.toml`, `impeccable_manual_edit_applier.toml`, `impeccable_motion_reviewer.toml`.
 - Trích & biên tập tài liệu thiết kế gốc thành `docs/references/netlens-blueprint.md` (giữ nguyên file `.docx` gốc).
 - Tạo `docs/references/diagrams.md` gồm 5 sơ đồ Mermaid (kiến trúc tổng thể, pipeline nén ngữ cảnh, sequence flow, waterfall `GET /orders` N+1, lộ trình 4 Phase).
 - Cập nhật mục 4 trong `AGENTS.md` trỏ tới `netlens-blueprint.md` và `diagrams.md`.
@@ -26,4 +27,3 @@
 
 ## Bước tiếp theo
 - **Sáng mai bắt đầu Bước 01:** Khởi tạo repo Git (`main`/`develop`) & app **Next.js App Router + TypeScript strict + Tailwind CSS + Vitest** (xem `docs/99-ghi-chu/tien-do-project.md`).
-- Nếu chưa cài `impeccable`, chạy `npx.cmd impeccable install --scope=project --no-hooks` trước khi dựng UI.
