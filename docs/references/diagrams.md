@@ -103,8 +103,10 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph ClientApp["Tầng Giao diện & Trình duyệt (src/)"]
-        Pages["src/app/page.tsx & s/[id]/page.tsx"]
-        UI["src/components/* (CHỈ render UI)"]
+        Pages["src/app/page.tsx & s/[id]/page.tsx (< 100 dòng)"]
+        Hooks["src/hooks/* (useAnalyzerWorker, useLocalLiveStream)"]
+        UI["src/components/{layout,import,waterfall,sql-tree,live}/*"]
+        UIPrim["src/components/ui/* (Badge, CopyButton, Modal, StatusBanner)"]
         Worker["src/workers/analyze.worker.ts"]
     end
 
@@ -133,11 +135,13 @@ flowchart TB
         Collector["collector/server.ts (localhost:3001)"]
     end
 
+    Pages --> Hooks
     Pages --> UI
-    UI --> Worker
+    UI --> UIPrim
     UI --> Types
-    UI -.->|"fetch <= 8 KB / <= 512 KB"| ApiAnalyze
-    UI -.->|"fetch"| ApiSnap
+    Hooks --> Worker
+    Hooks -.->|"fetch <= 8 KB / <= 512 KB"| ApiAnalyze
+    Hooks -.->|"fetch"| ApiSnap
     Worker --> HarP
     Worker --> ExpP
     Worker --> Red
