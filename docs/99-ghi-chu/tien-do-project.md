@@ -11,7 +11,7 @@ Ký hiệu: `⬜` chưa làm | `🔄` đang làm | `✅` xong
 | 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ✅ | Pure TS (`TextEncoder` 30 MB, giữ query param cho Bước 4); `tsc --noEmit` exit 0, `vitest run` 8/8 tests pass |
 | 4 | Phase 1 (Tuần 1–2) | Viết `redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + `tests/redactor.test.ts` | ✅ | Pure TS (`redactTrace` + `redactUnknown` đệ quy); `tsc --noEmit` exit 0, `vitest run` 9/9 tests pass (sample HAR 11 field động) |
 | 5 | Phase 1 (Tuần 1–2) | Viết `rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server) + `tests/rules.test.ts` | ✅ | Pure TS (`RULES_CONFIG`, `normalizeSqlTemplate`, `runRules`); `tsc --noEmit` exit 0, `vitest run` 7/7 tests pass (sample HAR bắt đủ 3 lỗi) |
-| 6 | Phase 1 (Tuần 1–2) | Dựng Web Worker `src/workers/analyze.worker.ts` (parse -> redact -> rules ngoài main thread) | ⬜ | Giới hạn client `.har` <= 30 MB |
+| 6 | Phase 1 (Tuần 1–2) | Dựng Web Worker `src/workers/analyze.worker.ts` (parse -> redact -> rules ngoài main thread) | ✅ | Hỗ trợ `ANALYZE_HAR` + `RE_REDACT` (cache `lastParsedSpans`), hook `useAnalyzerWorker.ts`, 4 tests pass; `tsc`, `vitest` (29/29) và `next build` exit 0 |
 | 7 | Phase 1 (Tuần 1–2) | Dựng layout chính & Tab 1 Import / Privacy Redaction Proof (Before vs After) theo tham khảo `figma-ui/` | ⬜ | Merge `feat/core-har` -> `develop` |
 | 8 | Phase 2 (Tuần 3) | Dựng Tab 2: 4 KPI card, bộ lọc, Waterfall tương tác & Span Inspector | ⬜ | Không parse trên main thread |
 | 9 | Phase 2 (Tuần 3) | Viết `explain-parser.ts` (đệ quy cây `PlanNode`) + Luật 4 (`SEQ_SCAN_HEAVY`, `ROW_EST_MISMATCH`) + unit test | ⬜ | Chống chia cho 0 (`estRows = 0`) |
