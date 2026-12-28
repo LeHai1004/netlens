@@ -13,7 +13,8 @@
 - **Bước 1 hoàn tất (đã commit trên nhánh `develop`: `06902d4`):** Khởi tạo khung Next.js `16.5.3` (App Router, `src/`, TypeScript strict, Tailwind CSS `4.3.3`, ESLint `10`), đặt `"name": "netlens"`, cài `lucide-react`, `zod`, `@types/node@^24`, `vitest`, tạo các thư mục ranh giới (`src/lib/core/`, `src/components/`, `src/workers/`, `tests/`), cấu hình loại trừ `docs/` trong `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, và thêm smoke test `tests/smoke.test.ts`. Không ghi đè `AGENTS.md`, `.agents/`, `.codex/`, `docs/`, `.gitignore`.
 - **Bước 2 hoàn tất (đã merge về `develop`):** Đã tạo và kiểm tra xong 3 file: `src/lib/core/types.ts` (pure TS, 0 import), `src/samples/slow-ecommerce.har` (`7` entries, dữ liệu nhạy cảm giả), `src/samples/slow-query-explain.json` (mảng có `[0].Plan` gốc `Hash Join`). Tạm bỏ qua 2 cảnh báo vàng (`globals.css` dòng 8, `tsconfig.json` dòng 9).
 - **Bước 3 hoàn tất (đã merge vào `develop` ở mốc `630906d`):** Tạo `src/lib/core/har-parser.ts` (pure TS, chỉ `import type` từ `./types`, đo trần 30 MB bằng `TextEncoder`, giữ nguyên query param trong `route` và giữ `set-cookie` để Bước 4 `redactor.ts` tạo diff Before/After) và `tests/har-parser.test.ts` (8 test case, gồm test với `src/samples/slow-ecommerce.har`).
-- **Hoàn thiện quy trình & chuẩn bị Bước 4 (đã commit trên `develop`):** Tạo `.agents/rules/workflow-gate.md`, `.agents/rules/git-workflow.md`, `.github/workflows/ci.yml`, `docs/specs/redactor-spec.md`, và bổ sung sơ đồ số 6 (Module Dependency Graph) vào `docs/references/diagrams.md`.
+- **Hoàn thiện quy trình & chuẩn bị Bước 4 (đã commit trên `develop` ở mốc `4400559`):** Tạo `.agents/rules/workflow-gate.md`, `.agents/rules/git-workflow.md`, `.github/workflows/ci.yml`, `docs/specs/redactor-spec.md`, và bổ sung sơ đồ số 6 (Module Dependency Graph) vào `docs/references/diagrams.md`.
+- **Bước 4 hoàn tất (trên nhánh `feat/step-04-redactor`, chờ bạn xem `git diff` & duyệt commit):** Tạo `src/lib/core/redactor.ts` (pure TS, immutable, 5 rule + thứ tự ưu tiên, `redactTrace` đếm động 1 field = 1 diff, `redactUnknown` đệ quy chống vòng lặp cho re-scan Bước 13) và `tests/redactor.test.ts` (9 test case, gồm test sample `slow-ecommerce.har` ra đúng 11 field động).
 
 ## Đang sửa dở
 - Chưa có (chưa đụng vào `docs/references/figma-ui/`).
@@ -28,8 +29,9 @@
 
 ## Lệnh test gần nhất
 - `npx.cmd tsc --noEmit` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `2 passed (2)` (`9 passed (9)`: `tests/har-parser.test.ts` 8 tests, `tests/smoke.test.ts` 1 test).
+- `npx.cmd vitest run` -> exit `0`, `3 passed (3)` (`18 passed (18)`: `tests/har-parser.test.ts` 8 tests, `tests/redactor.test.ts` 9 tests, `tests/smoke.test.ts` 1 test).
 - `npm.cmd run build` -> exit `0` (từ Bước 1).
 
 ## Bước tiếp theo
-- **Bước 04:** Chốt spec ngắn `docs/specs/redactor-spec.md`, sau đó viết `src/lib/core/redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + unit test `tests/redactor.test.ts` (xem `docs/99-ghi-chu/tien-do-project.md`).
+- Kiểm tra `git diff` và duyệt commit Bước 4 trên `feat/step-04-redactor` → merge về `develop`.
+- **Bước 05:** Chốt spec ngắn `docs/specs/rules-spec.md`, sau đó viết `src/lib/core/rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server, gom `RULES_CONFIG`) + `tests/rules.test.ts`.
