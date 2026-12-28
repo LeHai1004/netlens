@@ -10,10 +10,11 @@
 - Trích & biên tập tài liệu thiết kế gốc thành `docs/references/netlens-blueprint.md` (giữ nguyên file `.docx` gốc).
 - Tạo `docs/references/diagrams.md` gồm 5 sơ đồ Mermaid (kiến trúc tổng thể, pipeline nén ngữ cảnh, sequence flow, waterfall `GET /orders` N+1, lộ trình 4 Phase).
 - Cập nhật mục 4 trong `AGENTS.md` trỏ tới `netlens-blueprint.md` và `diagrams.md`.
-- **Bước 1 hoàn tất (trên nhánh `develop`, chưa commit):** Khởi tạo khung Next.js `16.5.3` (App Router, `src/`, TypeScript strict, Tailwind CSS `4.3.3`, ESLint `10`), đặt `"name": "netlens"`, cài `lucide-react`, `zod`, `@types/node@^24`, `vitest`, tạo các thư mục ranh giới (`src/lib/core/`, `src/components/`, `src/workers/`, `tests/`), cấu hình loại trừ `docs/` trong `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, và thêm smoke test `tests/smoke.test.ts`. Không ghi đè `AGENTS.md`, `.agents/`, `.codex/`, `docs/`, `.gitignore`.
+- **Bước 1 hoàn tất (đã commit trên nhánh `develop`: `06902d4`):** Khởi tạo khung Next.js `16.5.3` (App Router, `src/`, TypeScript strict, Tailwind CSS `4.3.3`, ESLint `10`), đặt `"name": "netlens"`, cài `lucide-react`, `zod`, `@types/node@^24`, `vitest`, tạo các thư mục ranh giới (`src/lib/core/`, `src/components/`, `src/workers/`, `tests/`), cấu hình loại trừ `docs/` trong `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, và thêm smoke test `tests/smoke.test.ts`. Không ghi đè `AGENTS.md`, `.agents/`, `.codex/`, `docs/`, `.gitignore`.
+- **Bước 2 hoàn tất (trên nhánh `feat/step-2-types`, chờ commit):** Đã tạo và kiểm tra xong 3 file: `src/lib/core/types.ts` (pure TS, 0 import), `src/samples/slow-ecommerce.har` (`7` entries, dữ liệu nhạy cảm giả), `src/samples/slow-query-explain.json` (mảng có `[0].Plan` gốc `Hash Join`). Tạm bỏ qua 2 cảnh báo vàng (`globals.css` dòng 8, `tsconfig.json` dòng 9).
 
 ## Đang sửa dở
-- Chưa có (chưa code Next.js, chưa chạy `npm install`, chưa đụng vào `docs/references/figma-ui/`).
+- Chưa có (chưa đụng vào `docs/references/figma-ui/`).
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -24,10 +25,11 @@
 - **Encoding & CLI:** UTF-8 KHÔNG BOM; lệnh trên Windows PowerShell dùng `npm.cmd` / `npx.cmd`.
 
 ## Lệnh test gần nhất
-- `npx.cmd tsc --noEmit` -> exit `0` (sau khi `next build` sinh `.next/types/` cho `LayoutProps`).
+- `npx.cmd tsc --noEmit` -> exit `0` (sau khi tạo `types.ts` và 2 file mẫu).
+- `node -e ...` kiểm tra JSON mẫu -> `HAR_OK entries=7`, `EXPLAIN_OK isArray=true hasPlan=true rootNode=Hash Join`.
 - `npm.cmd test` (`vitest run`) -> exit `0`, `1 passed (1)` (`tests/smoke.test.ts`).
 - `npm.cmd run build` -> exit `0` (Turbopack, static `/` & `/_not-found`).
 
 ## Bước tiếp theo
-- Kiểm tra `git status`, quyết định thêm `next-env.d.ts` và `tsconfig.tsbuildinfo` vào `.gitignore` nếu cần, rồi commit Bước 1 trên nhánh `develop`.
-- Tiếp theo **Bước 02:** Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) (xem `docs/99-ghi-chu/tien-do-project.md`).
+- Commit Bước 2 trên nhánh `feat/step-2-types` (tạm bỏ qua 2 cảnh báo vàng: `globals.css` dòng 8, `tsconfig.json` dòng 9), merge về `develop` khi xong.
+- Tiếp theo **Bước 03:** Viết `src/lib/core/har-parser.ts` + unit test `tests/har-parser.test.ts` (xem `docs/99-ghi-chu/tien-do-project.md`).
