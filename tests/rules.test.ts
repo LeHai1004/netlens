@@ -1,0 +1,217 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { parseHar } from '../src/lib/core/har-parser';
+import {
+  DEFAULT_REDACTION_RULES,
+  redactTrace,
+} from '../src/lib/core/redactor';
+import {
+  normalizeSqlTemplate,
+  RULES_CONFIG,
+  runRules,
+} from '../src/lib/core/rules';
+import type { TraceSpan } from '../src/lib/core/types';
+
+function makeSpan(overrides: Partial<TraceSpan> = {}): TraceSpan {
+  return {
+    id: 'span-1',
+    method: 'GET',
+    route: '/api/items',
+    status: 200,
+    startMs: 0,
+    durationMs: 100,
+    payloadBytes: 1024,
+    timings: { dnsMs: 5, connectMs: 10, ttfbMs: 70, downloadMs: 15 },
+    headers: {},
+    sqlSpans: [],
+    ...overrides,
+  };
+}
+
+describe('normalizeSqlTemplate', () => {
+  it('normalizes numbers, quoted strings, PostgreSQL params, and extra whitespace', () => {
+    expect(
+      normalizeSqlTemplate(
+        "SELECT  name  FROM customers WHERE id = 42 AND status = 'active'"
+      )
+    ).toBe('SELECT name FROM customers WHERE id = ? AND status = ?');
+
+    expect(
+      normalizeSqlTemplate('SELECT name FROM customers WHERE id = $1')
+    ).toBe('SELECT name FROM customers WHERE id = ?');
+  });
+});
+
+describe('runRules', () => {
+  it('returns empty array for empty input and never mutates input spans', () => {
+    expect(runRules([])).toEqual([]);
+
+    const spans = [
+      makeSpan({ id: 's-2', startMs: 500, route: '/api/ping' }),
+      makeSpan({ id: 's-1', startMs: 100, route: '/api/ping' }),
+      makeSpan({ id: 's-3', startMs: 900, route: '/api/ping' }),
+    ];
+    const snapshotBefore = JSON.stringify(spans);
+
+    const findings = runRules(spans);
+
+    expect(JSON.stringify(spans)).toBe(snapshotBefore);
+    expect(findings).toHaveLength(1);
+    expect(findings[0].ruleId).toBe('DUPLICATE_CALL');
+  });
+
+  it('detects N_PLUS_ONE_SQL only when count >= 5 AND totalDurationMs >= 100', () => {
+    const belowCount = makeSpan({
+      id: 'span-4x',
+      route: '/orders',
+      sqlSpans: [
+        { template: 'SELECT * FROM customers WHERE id = 1', durationMs: 30, count: 1 },
+        { template: 'SELECT * FROM customers WHERE id = 2', durationMs: 30, count: 1 },
+        { template: 'SELECT * FROM customers WHERE id = 3', durationMs: 30, count: 1 },
+        { template: 'SELECT * FROM customers WHERE id = 4', durationMs: 30, count: 1 },
+      ],
+    });
+    expect(runRules([belowCount])).toEqual([]);
+
+    const belowDuration = makeSpan({
+      id: 'span-fast',
+      route: '/orders',
+      sqlSpans: [
+        { template: 'SELECT * FROM customers WHERE id = $1', durationMs: 99, count: 5 },
+      ],
+    });
+    expect(runRules([belowDuration])).toEqual([]);
+
+    const exactHit = makeSpan({
+      id: 'span-5x',
+      route: '/orders?page=1',
+      durationMs: 250,
+      sqlSpans: [
+        { template: 'SELECT name FROM customers WHERE id = 1', durationMs: 20, count: 1 },
+        { template: 'SELECT name FROM customers WHERE id = 2', durationMs: 20, count: 1 },
+        { template: 'SELECT name FROM customers WHERE id = 3', durationMs: 20, count: 1 },
+        { template: 'SELECT name FROM customers WHERE id = 4', durationMs: 20, count: 1 },
+        { template: 'SELECT name FROM customers WHERE id = 5', durationMs: 20, count: 1 },
+      ],
+    });
+
+    const findings = runRules([exactHit]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      ruleId: 'N_PLUS_ONE_SQL',
+      severity: 'critical',
+      target: 'GET /orders',
+      sampleSql: 'SELECT name FROM customers WHERE id = ?',
+      metrics: {
+        count: 5,
+        totalDurationMs: 100,
+        spanDurationMs: 250,
+      },
+    });
+  });
+
+  it('detects DUPLICATE_CALL by method + pathname within 2,000ms window and ignores spread-out calls', () => {
+    const withinWindow = [
+      makeSpan({ id: 's1', method: 'POST', route: '/api/analytics?t=1', startMs: 100 }),
+      makeSpan({ id: 's2', method: 'POST', route: '/api/analytics?t=2', startMs: 900 }),
+      makeSpan({ id: 's3', method: 'POST', route: '/api/analytics?t=3', startMs: 2100 }),
+    ];
+    const hit = runRules(withinWindow);
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toMatchObject({
+      ruleId: 'DUPLICATE_CALL',
+      severity: 'warning',
+      target: 'POST /api/analytics',
+      metrics: {
+        count: 3,
+        windowMs: 2000,
+      },
+    });
+
+    const outsideWindow = [
+      makeSpan({ id: 's1', method: 'POST', route: '/api/analytics', startMs: 0 }),
+      makeSpan({ id: 's2', method: 'POST', route: '/api/analytics', startMs: 1500 }),
+      makeSpan({ id: 's3', method: 'POST', route: '/api/analytics', startMs: 3600 }),
+    ];
+    expect(runRules(outsideWindow)).toEqual([]);
+
+    const differentMethods = [
+      makeSpan({ id: 's1', method: 'GET', route: '/api/analytics', startMs: 0 }),
+      makeSpan({ id: 's2', method: 'POST', route: '/api/analytics', startMs: 100 }),
+      makeSpan({ id: 's3', method: 'PUT', route: '/api/analytics', startMs: 200 }),
+    ];
+    expect(runRules(differentMethods)).toEqual([]);
+  });
+
+  it('checks exact boundary thresholds for HEAVY_PAYLOAD (> 300 KB) and SLOW_SERVER (> 500ms)', () => {
+    const atBoundary = makeSpan({
+      payloadBytes: RULES_CONFIG.heavyPayloadBytes,
+      timings: { dnsMs: 0, connectMs: 0, ttfbMs: RULES_CONFIG.slowServerTtfbMs, downloadMs: 0 },
+    });
+    expect(runRules([atBoundary])).toEqual([]);
+
+    const aboveBoundary = makeSpan({
+      id: 'span-over',
+      route: '/api/export?format=json',
+      payloadBytes: RULES_CONFIG.heavyPayloadBytes + 1,
+      timings: { dnsMs: 0, connectMs: 0, ttfbMs: RULES_CONFIG.slowServerTtfbMs + 1, downloadMs: 0 },
+    });
+    const findings = runRules([aboveBoundary]);
+    expect(findings.map((f) => f.ruleId)).toEqual(['HEAVY_PAYLOAD', 'SLOW_SERVER']);
+    expect(findings.every((f) => f.severity === 'warning')).toBe(true);
+  });
+
+  it('sorts critical findings ahead of warning findings', () => {
+    const span = makeSpan({
+      id: 'span-mixed',
+      route: '/orders',
+      durationMs: 1200,
+      timings: { dnsMs: 5, connectMs: 10, ttfbMs: 900, downloadMs: 20 },
+      sqlSpans: [
+        { template: 'SELECT name FROM customers WHERE id = $1', durationMs: 800, count: 50 },
+      ],
+    });
+
+    const findings = runRules([span]);
+    expect(findings.map((f) => f.ruleId)).toEqual([
+      'N_PLUS_ONE_SQL',
+      'SLOW_SERVER',
+    ]);
+    expect(findings[0].severity).toBe('critical');
+    expect(findings[1].severity).toBe('warning');
+  });
+
+  it('detects all 3 seeded bottlenecks in src/samples/slow-ecommerce.har', () => {
+    const samplePath = resolve(process.cwd(), 'src/samples/slow-ecommerce.har');
+    const rawHar = readFileSync(samplePath, 'utf8');
+    const parsed = parseHar(rawHar);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const { sanitized } = redactTrace(parsed.data, DEFAULT_REDACTION_RULES);
+    const findings = runRules(sanitized);
+
+    expect(findings).toHaveLength(3);
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ruleId: 'SLOW_SERVER',
+          severity: 'warning',
+          target: 'GET /orders',
+        }),
+        expect.objectContaining({
+          ruleId: 'DUPLICATE_CALL',
+          severity: 'warning',
+          target: 'POST /api/analytics',
+        }),
+        expect.objectContaining({
+          ruleId: 'HEAVY_PAYLOAD',
+          severity: 'warning',
+          target: 'GET /api/products/export',
+        }),
+      ])
+    );
+  });
+});

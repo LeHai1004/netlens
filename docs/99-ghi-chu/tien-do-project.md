@@ -10,7 +10,7 @@ Ký hiệu: `⬜` chưa làm | `🔄` đang làm | `✅` xong
 | 2 | Phase 1 (Tuần 1–2) | Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) | ✅ | `types.ts` pure TS (0 import), `tsc --noEmit` exit 0; Node check JSON: HAR `entries=7`, EXPLAIN `isArray=true, hasPlan=true` |
 | 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ✅ | Pure TS (`TextEncoder` 30 MB, giữ query param cho Bước 4); `tsc --noEmit` exit 0, `vitest run` 8/8 tests pass |
 | 4 | Phase 1 (Tuần 1–2) | Viết `redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + `tests/redactor.test.ts` | ✅ | Pure TS (`redactTrace` + `redactUnknown` đệ quy); `tsc --noEmit` exit 0, `vitest run` 9/9 tests pass (sample HAR 11 field động) |
-| 5 | Phase 1 (Tuần 1–2) | Viết `rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server) + `tests/rules.test.ts` | ⬜ | Pure TS, gom `RULES_CONFIG` |
+| 5 | Phase 1 (Tuần 1–2) | Viết `rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server) + `tests/rules.test.ts` | ✅ | Pure TS (`RULES_CONFIG`, `normalizeSqlTemplate`, `runRules`); `tsc --noEmit` exit 0, `vitest run` 7/7 tests pass (sample HAR bắt đủ 3 lỗi) |
 | 6 | Phase 1 (Tuần 1–2) | Dựng Web Worker `src/workers/analyze.worker.ts` (parse -> redact -> rules ngoài main thread) | ⬜ | Giới hạn client `.har` <= 30 MB |
 | 7 | Phase 1 (Tuần 1–2) | Dựng layout chính & Tab 1 Import / Privacy Redaction Proof (Before vs After) theo tham khảo `figma-ui/` | ⬜ | Merge `feat/core-har` -> `develop` |
 | 8 | Phase 2 (Tuần 3) | Dựng Tab 2: 4 KPI card, bộ lọc, Waterfall tương tác & Span Inspector | ⬜ | Không parse trên main thread |
