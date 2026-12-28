@@ -12,7 +12,8 @@
 - Cập nhật mục 4 trong `AGENTS.md` trỏ tới `netlens-blueprint.md` và `diagrams.md`.
 - **Bước 1 hoàn tất (đã commit trên nhánh `develop`: `06902d4`):** Khởi tạo khung Next.js `16.5.3` (App Router, `src/`, TypeScript strict, Tailwind CSS `4.3.3`, ESLint `10`), đặt `"name": "netlens"`, cài `lucide-react`, `zod`, `@types/node@^24`, `vitest`, tạo các thư mục ranh giới (`src/lib/core/`, `src/components/`, `src/workers/`, `tests/`), cấu hình loại trừ `docs/` trong `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, và thêm smoke test `tests/smoke.test.ts`. Không ghi đè `AGENTS.md`, `.agents/`, `.codex/`, `docs/`, `.gitignore`.
 - **Bước 2 hoàn tất (đã merge về `develop`):** Đã tạo và kiểm tra xong 3 file: `src/lib/core/types.ts` (pure TS, 0 import), `src/samples/slow-ecommerce.har` (`7` entries, dữ liệu nhạy cảm giả), `src/samples/slow-query-explain.json` (mảng có `[0].Plan` gốc `Hash Join`). Tạm bỏ qua 2 cảnh báo vàng (`globals.css` dòng 8, `tsconfig.json` dòng 9).
-- **Bước 3 hoàn tất (trên nhánh `feat/step-3-har-parser`, chờ commit):** Tạo `src/lib/core/har-parser.ts` (pure TS, chỉ `import type` từ `./types`, đo trần 30 MB bằng `TextEncoder`, giữ nguyên query param trong `route` và giữ `set-cookie` để Bước 4 `redactor.ts` tạo diff Before/After) và `tests/har-parser.test.ts` (8 test case, gồm test với `src/samples/slow-ecommerce.har`).
+- **Bước 3 hoàn tất (đã merge vào `develop` ở mốc `630906d`):** Tạo `src/lib/core/har-parser.ts` (pure TS, chỉ `import type` từ `./types`, đo trần 30 MB bằng `TextEncoder`, giữ nguyên query param trong `route` và giữ `set-cookie` để Bước 4 `redactor.ts` tạo diff Before/After) và `tests/har-parser.test.ts` (8 test case, gồm test với `src/samples/slow-ecommerce.har`).
+- **Hoàn thiện quy trình & chuẩn bị Bước 4 (đã commit trên `develop`):** Tạo `.agents/rules/workflow-gate.md`, `.agents/rules/git-workflow.md`, `.github/workflows/ci.yml`, `docs/specs/redactor-spec.md`, và bổ sung sơ đồ số 6 (Module Dependency Graph) vào `docs/references/diagrams.md`.
 
 ## Đang sửa dở
 - Chưa có (chưa đụng vào `docs/references/figma-ui/`).
@@ -31,5 +32,4 @@
 - `npm.cmd run build` -> exit `0` (từ Bước 1).
 
 ## Bước tiếp theo
-- Kiểm tra và commit Bước 3 trên nhánh `feat/step-3-har-parser`, rồi merge về `develop` khi được duyệt.
-- Tiếp theo **Bước 04:** Viết `src/lib/core/redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + unit test `tests/redactor.test.ts` (xem `docs/99-ghi-chu/tien-do-project.md`).
+- **Bước 04:** Chốt spec ngắn `docs/specs/redactor-spec.md`, sau đó viết `src/lib/core/redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + unit test `tests/redactor.test.ts` (xem `docs/99-ghi-chu/tien-do-project.md`).

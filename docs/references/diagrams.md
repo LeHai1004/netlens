@@ -97,3 +97,67 @@ flowchart LR
 
     P1 --> P2 --> P3 --> P4
 ```
+
+## 6. Bản đồ phụ thuộc giữa các Module (Module Dependency Graph)
+
+```mermaid
+flowchart TB
+    subgraph ClientApp["Tầng Giao diện & Trình duyệt (src/)"]
+        Pages["src/app/page.tsx & s/[id]/page.tsx"]
+        UI["src/components/* (CHỈ render UI)"]
+        Worker["src/workers/analyze.worker.ts"]
+    end
+
+    subgraph ApiLayer["Tầng API Serverless (src/app/api/)"]
+        ApiAnalyze["api/analyze/route.ts"]
+        ApiSnap["api/snapshots/**/route.ts"]
+        Valid["src/lib/validation.ts (Zod)"]
+    end
+
+    subgraph CoreLayer["Lõi Thuần — Pure TS (src/lib/core/)"]
+        Types["types.ts"]
+        HarP["har-parser.ts"]
+        ExpP["explain-parser.ts"]
+        Red["redactor.ts"]
+        Rules["rules.ts"]
+        Sum["summarize.ts"]
+    end
+
+    subgraph InfraLayer["Hạ tầng Server (src/lib/)"]
+        AIAdapter["ai/adapter.ts & prompts.ts"]
+        DB["db/client.ts & schema.ts (Drizzle)"]
+        Redis["db/redis.ts (Upstash)"]
+    end
+
+    subgraph LocalOnly["Tách rời hoàn toàn (KHÔNG deploy Vercel)"]
+        Collector["collector/server.ts (localhost:3001)"]
+    end
+
+    Pages --> UI
+    UI --> Worker
+    UI --> Types
+    UI -.->|"fetch <= 8 KB / <= 512 KB"| ApiAnalyze
+    UI -.->|"fetch"| ApiSnap
+    Worker --> HarP
+    Worker --> ExpP
+    Worker --> Red
+    Worker --> Rules
+    Worker --> Sum
+
+    ApiAnalyze --> Valid
+    ApiAnalyze --> Redis
+    ApiAnalyze --> AIAdapter
+    ApiSnap --> Valid
+    ApiSnap --> Red
+    ApiSnap --> Redis
+    ApiSnap --> DB
+
+    HarP --> Types
+    ExpP --> Types
+    Red --> Types
+    Rules --> Types
+    Sum --> Types
+    Collector -.->|"chỉ dùng type"| Types
+```
+
+> **Quy tắc 1 chiều:** `src/lib/core/` không bao giờ import React, Next.js, DB, Redis hay `fetch`; `src/components/` không query DB hay parse `.har` trên main thread; `collector/` tách khỏi bundle build Vercel.
