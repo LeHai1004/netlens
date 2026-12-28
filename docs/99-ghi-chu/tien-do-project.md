@@ -6,7 +6,7 @@ Ký hiệu: `⬜` chưa làm | `🔄` đang làm | `✅` xong
 
 | Bước | Phase / Đợt | Hạng mục công việc | Trạng thái | Ghi chú |
 | :---: | :--- | :--- | :---: | :--- |
-| 1 | Phase 1 (Tuần 1–2) | Khởi tạo Git (`main`/`develop`) & app Next.js App Router + TS strict + Tailwind + Lucide + Zod + Vitest | ⬜ | Dùng `npm.cmd` / `npx.cmd` |
+| 1 | Phase 1 (Tuần 1–2) | Khởi tạo Git (`main`/`develop`) & app Next.js App Router + TS strict + Tailwind + Lucide + Zod + Vitest | ✅ | Git `main`/`develop` có sẵn; Next.js 16.5.3 + Tailwind 4 + Lucide + Zod + Vitest pass (`tsc`, `test`, `build`) |
 | 2 | Phase 1 (Tuần 1–2) | Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) | ⬜ | Spec hợp đồng dữ liệu |
 | 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ⬜ | Pure TS, xử lý file hỏng/rỗng |
 | 4 | Phase 1 (Tuần 1–2) | Viết `redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + `tests/redactor.test.ts` | ⬜ | Không fix cứng 14 field |

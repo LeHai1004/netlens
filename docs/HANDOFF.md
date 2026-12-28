@@ -10,6 +10,7 @@
 - Trích & biên tập tài liệu thiết kế gốc thành `docs/references/netlens-blueprint.md` (giữ nguyên file `.docx` gốc).
 - Tạo `docs/references/diagrams.md` gồm 5 sơ đồ Mermaid (kiến trúc tổng thể, pipeline nén ngữ cảnh, sequence flow, waterfall `GET /orders` N+1, lộ trình 4 Phase).
 - Cập nhật mục 4 trong `AGENTS.md` trỏ tới `netlens-blueprint.md` và `diagrams.md`.
+- **Bước 1 hoàn tất (trên nhánh `develop`, chưa commit):** Khởi tạo khung Next.js `16.5.3` (App Router, `src/`, TypeScript strict, Tailwind CSS `4.3.3`, ESLint `10`), đặt `"name": "netlens"`, cài `lucide-react`, `zod`, `@types/node@^24`, `vitest`, tạo các thư mục ranh giới (`src/lib/core/`, `src/components/`, `src/workers/`, `tests/`), cấu hình loại trừ `docs/` trong `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, và thêm smoke test `tests/smoke.test.ts`. Không ghi đè `AGENTS.md`, `.agents/`, `.codex/`, `docs/`, `.gitignore`.
 
 ## Đang sửa dở
 - Chưa có (chưa code Next.js, chưa chạy `npm install`, chưa đụng vào `docs/references/figma-ui/`).
@@ -23,7 +24,10 @@
 - **Encoding & CLI:** UTF-8 KHÔNG BOM; lệnh trên Windows PowerShell dùng `npm.cmd` / `npx.cmd`.
 
 ## Lệnh test gần nhất
-- Chưa chạy test (chưa có `package.json` / Vitest).
+- `npx.cmd tsc --noEmit` -> exit `0` (sau khi `next build` sinh `.next/types/` cho `LayoutProps`).
+- `npm.cmd test` (`vitest run`) -> exit `0`, `1 passed (1)` (`tests/smoke.test.ts`).
+- `npm.cmd run build` -> exit `0` (Turbopack, static `/` & `/_not-found`).
 
 ## Bước tiếp theo
-- **Sáng mai bắt đầu Bước 01:** Khởi tạo repo Git (`main`/`develop`) & app **Next.js App Router + TypeScript strict + Tailwind CSS + Vitest** (xem `docs/99-ghi-chu/tien-do-project.md`).
+- Kiểm tra `git status`, quyết định thêm `next-env.d.ts` và `tsconfig.tsbuildinfo` vào `.gitignore` nếu cần, rồi commit Bước 1 trên nhánh `develop`.
+- Tiếp theo **Bước 02:** Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) (xem `docs/99-ghi-chu/tien-do-project.md`).
