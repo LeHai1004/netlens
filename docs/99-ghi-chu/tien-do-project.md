@@ -8,7 +8,7 @@ Ký hiệu: `⬜` chưa làm | `🔄` đang làm | `✅` xong
 | :---: | :--- | :--- | :---: | :--- |
 | 1 | Phase 1 (Tuần 1–2) | Khởi tạo Git (`main`/`develop`) & app Next.js App Router + TS strict + Tailwind + Lucide + Zod + Vitest | ✅ | Git `main`/`develop` có sẵn; Next.js 16.5.3 + Tailwind 4 + Lucide + Zod + Vitest pass (`tsc`, `test`, `build`) |
 | 2 | Phase 1 (Tuần 1–2) | Tạo `src/lib/core/types.ts` và 2 file dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) | ✅ | `types.ts` pure TS (0 import), `tsc --noEmit` exit 0; Node check JSON: HAR `entries=7`, EXPLAIN `isArray=true, hasPlan=true` |
-| 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ⬜ | Pure TS, xử lý file hỏng/rỗng |
+| 3 | Phase 1 (Tuần 1–2) | Viết `har-parser.ts` + unit test `tests/har-parser.test.ts` | ✅ | Pure TS (`TextEncoder` 30 MB, giữ query param cho Bước 4); `tsc --noEmit` exit 0, `vitest run` 8/8 tests pass |
 | 4 | Phase 1 (Tuần 1–2) | Viết `redactor.ts` (5 rule che bí mật, diff Before/After, đếm động) + `tests/redactor.test.ts` | ⬜ | Không fix cứng 14 field |
 | 5 | Phase 1 (Tuần 1–2) | Viết `rules.ts` (Luật 1–3: N+1, Duplicate, Heavy Payload/Slow Server) + `tests/rules.test.ts` | ⬜ | Pure TS, gom `RULES_CONFIG` |
 | 6 | Phase 1 (Tuần 1–2) | Dựng Web Worker `src/workers/analyze.worker.ts` (parse -> redact -> rules ngoài main thread) | ⬜ | Giới hạn client `.har` <= 30 MB |
