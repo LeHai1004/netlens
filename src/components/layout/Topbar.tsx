@@ -5,13 +5,32 @@ import { Activity, GitFork, Globe2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import type { Dictionary, Locale } from '@/lib/i18n';
 
+export type AnalyzerTab = 'import' | 'waterfall';
+
 interface TopbarProps {
   locale: Locale;
   onToggleLocale: () => void;
+  activeTab: AnalyzerTab;
+  onSelectTab: (tab: AnalyzerTab) => void;
+  requestCount?: number;
   dict: Dictionary;
 }
 
-export function Topbar({ locale, onToggleLocale, dict }: TopbarProps) {
+export function Topbar({
+  locale,
+  onToggleLocale,
+  activeTab,
+  onSelectTab,
+  requestCount = 0,
+  dict,
+}: TopbarProps) {
+  const tabClass = (isActive: boolean) =>
+    `inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+      isActive
+        ? 'border-blue-500/30 bg-blue-500/10 text-blue-200'
+        : 'border-transparent text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
+    }`;
+
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -46,13 +65,15 @@ export function Topbar({ locale, onToggleLocale, dict }: TopbarProps) {
 
       <nav
         aria-label="Analyzer views"
+        role="tablist"
         className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 pb-2 sm:px-6"
       >
         <button
           type="button"
           role="tab"
-          aria-selected="true"
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-medium text-blue-200"
+          aria-selected={activeTab === 'import'}
+          onClick={() => onSelectTab('import')}
+          className={tabClass(activeTab === 'import')}
         >
           <ShieldCheck className="size-3.5" />
           {dict.tabs.import}
@@ -61,15 +82,17 @@ export function Topbar({ locale, onToggleLocale, dict }: TopbarProps) {
         <button
           type="button"
           role="tab"
-          aria-selected="false"
-          disabled
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-zinc-500"
+          aria-selected={activeTab === 'waterfall'}
+          onClick={() => onSelectTab('waterfall')}
+          className={tabClass(activeTab === 'waterfall')}
         >
           <Activity className="size-3.5" />
           {dict.tabs.waterfall}
-          <Badge tone="neutral" className="text-[10px]">
-            {dict.tabs.comingSoon}
-          </Badge>
+          {requestCount > 0 && (
+            <Badge tone="blue" className="text-[10px]">
+              {requestCount}
+            </Badge>
+          )}
         </button>
 
         <button

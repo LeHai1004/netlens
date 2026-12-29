@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowRight, ShieldCheck, TriangleAlert } from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -24,6 +24,7 @@ interface RedactionDiffTableProps {
   data: WorkerAnalysisData;
   rules: RedactionRules;
   onToggleRule: (key: keyof RedactionRules) => void;
+  onOpenWaterfall: () => void;
   dict: Dictionary;
 }
 
@@ -31,6 +32,7 @@ export function RedactionDiffTable({
   data,
   rules,
   onToggleRule,
+  onOpenWaterfall,
   dict,
 }: RedactionDiffTableProps) {
   const [activeFilter, setActiveFilter] = useState<'all' | keyof RedactionRules>('all');
@@ -202,14 +204,25 @@ export function RedactionDiffTable({
       </section>
 
       <section className="rounded-xl border border-line bg-panel p-5">
-        <div className="flex items-center gap-2">
-          <TriangleAlert className="size-4 text-amber-300" />
-          <h2 className="text-sm font-semibold text-zinc-100">
-            {dict.findings.heading}
-          </h2>
-          <Badge tone={data.findings.length > 0 ? 'amber' : 'emerald'}>
-            {data.findings.length}
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TriangleAlert className="size-4 text-amber-300" />
+            <h2 className="text-sm font-semibold text-zinc-100">
+              {dict.findings.heading}
+            </h2>
+            <Badge tone={data.findings.length > 0 ? 'amber' : 'emerald'}>
+              {data.findings.length}
+            </Badge>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenWaterfall}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/35 bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-500"
+          >
+            {dict.redaction.jumpToWaterfall}
+            <ArrowRight className="size-3.5" />
+          </button>
         </div>
 
         {data.findings.length === 0 ? (

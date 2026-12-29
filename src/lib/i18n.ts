@@ -46,11 +46,61 @@ export interface Dictionary {
     copySafeJson: string;
     copied: string;
     copyUnavailable: string;
+    jumpToWaterfall: string;
     ruleLabels: Record<keyof RedactionRules, string>;
   };
   findings: {
     heading: string;
     empty: string;
+  };
+  waterfall: {
+    emptyTitle: string;
+    emptyBody: string;
+    openImport: string;
+    kpi: {
+      totalLoadTime: string;
+      totalLoadHint: string;
+      requests: string;
+      requestsHint: (errorCount: number) => string;
+      bottlenecks: string;
+      bottlenecksHint: (affectedSpans: number) => string;
+      totalPayload: string;
+      totalPayloadHint: (heavyCount: number) => string;
+    };
+    listTitle: string;
+    searchPlaceholder: string;
+    colRequest: string;
+    colDuration: string;
+    showing: (shown: number, total: number) => string;
+    noMatches: string;
+    filters: {
+      all: string;
+      issues: string;
+      slow: string;
+      duplicate: string;
+      heavy: string;
+      good: string;
+    };
+    health: {
+      good: string;
+      warning: string;
+      critical: string;
+    };
+    inspector: {
+      title: string;
+      empty: string;
+      duration: string;
+      ttfb: string;
+      payload: string;
+      timingHeading: string;
+      noTiming: string;
+      findingsHeading: string;
+      noFindings: string;
+      headersHeading: string;
+      noHeaders: string;
+      showHeaders: (count: number) => string;
+      hideHeaders: string;
+    };
   };
   errors: Record<ParseError['code'], string>;
 }
@@ -104,6 +154,7 @@ const en: Dictionary = {
     copySafeJson: 'Copy safe JSON',
     copied: 'Copied',
     copyUnavailable: 'Copy unavailable',
+    jumpToWaterfall: 'View Trace Waterfall',
     ruleLabels: {
       jwtBearer: 'JWT / Bearer',
       cookies: 'Cookies',
@@ -115,6 +166,64 @@ const en: Dictionary = {
   findings: {
     heading: 'Deterministic Rule Engine Findings (0 AI calls)',
     empty: 'No bottlenecks detected by the local Rule Engine.',
+  },
+  waterfall: {
+    emptyTitle: 'No HTTP traces loaded yet',
+    emptyBody:
+      'Import a .har file or load the sample capture in Tab 1 to inspect the request waterfall.',
+    openImport: 'Go to Import',
+    kpi: {
+      totalLoadTime: 'Total Load Time',
+      totalLoadHint: 'First request start to last end',
+      requests: 'Requests',
+      requestsHint: (errorCount) =>
+        errorCount > 0 ? `${errorCount} HTTP 4xx/5xx` : 'All HTTP 2xx/3xx',
+      bottlenecks: 'Flagged Bottlenecks',
+      bottlenecksHint: (affectedSpans) =>
+        affectedSpans > 0
+          ? `${affectedSpans} requests affected`
+          : 'No bottlenecks flagged',
+      totalPayload: 'Total Payload',
+      totalPayloadHint: (heavyCount) =>
+        heavyCount > 0
+          ? `${heavyCount} heavy (> 300 KB)`
+          : 'All payloads <= 300 KB',
+    },
+    listTitle: 'Request Waterfall',
+    searchPlaceholder: 'Search method or route...',
+    colRequest: 'Request',
+    colDuration: 'Duration',
+    showing: (shown, total) => `Showing ${shown} of ${total} requests`,
+    noMatches: 'No requests match the current filter or search.',
+    filters: {
+      all: 'All',
+      issues: 'Issues',
+      slow: 'Slow TTFB (>500ms)',
+      duplicate: 'Duplicate',
+      heavy: 'Heavy (>300KB)',
+      good: 'Good',
+    },
+    health: {
+      good: 'Good',
+      warning: 'Warning',
+      critical: 'Critical',
+    },
+    inspector: {
+      title: 'Span Inspector',
+      empty:
+        'Select a request row to inspect its timings, findings, and sanitized headers.',
+      duration: 'Duration',
+      ttfb: 'TTFB',
+      payload: 'Payload',
+      timingHeading: 'Timing Breakdown',
+      noTiming: 'No phase-level timing recorded.',
+      findingsHeading: 'Rule Engine Findings',
+      noFindings: 'No bottleneck rule triggered. Request looks healthy.',
+      headersHeading: 'Sanitized Headers',
+      noHeaders: 'No headers captured for this span.',
+      showHeaders: (count) => `Show ${count} sanitized headers`,
+      hideHeaders: 'Hide headers',
+    },
   },
   errors: {
     EMPTY_INPUT: 'The file is empty or contains no network entries.',
@@ -172,6 +281,7 @@ const vi: Dictionary = {
     copySafeJson: 'Sao chép JSON sạch',
     copied: 'Đã sao chép',
     copyUnavailable: 'Không sao chép được',
+    jumpToWaterfall: 'Xem biểu đồ Waterfall',
     ruleLabels: {
       jwtBearer: 'JWT / Bearer',
       cookies: 'Cookies',
@@ -183,6 +293,64 @@ const vi: Dictionary = {
   findings: {
     heading: 'Lỗi phát hiện bởi Rule Engine thuần (0 lượt gọi AI)',
     empty: 'Rule Engine cục bộ không phát hiện điểm nghẽn nào.',
+  },
+  waterfall: {
+    emptyTitle: 'Chưa có dữ liệu HTTP trace',
+    emptyBody:
+      'Nạp file .har hoặc bấm Nạp mẫu ở Tab 1 để phân tích biểu đồ Waterfall.',
+    openImport: 'Quay lại Nạp file',
+    kpi: {
+      totalLoadTime: 'Tổng thời gian tải',
+      totalLoadHint: 'Từ request đầu đến khi kết thúc',
+      requests: 'Số Request',
+      requestsHint: (errorCount) =>
+        errorCount > 0 ? `${errorCount} lỗi HTTP 4xx/5xx` : 'Tất cả HTTP 2xx/3xx',
+      bottlenecks: 'Điểm nghẽn phát hiện',
+      bottlenecksHint: (affectedSpans) =>
+        affectedSpans > 0
+          ? `${affectedSpans} request bị ảnh hưởng`
+          : 'Không có điểm nghẽn',
+      totalPayload: 'Tổng dung lượng tải',
+      totalPayloadHint: (heavyCount) =>
+        heavyCount > 0
+          ? `${heavyCount} request nặng (> 300 KB)`
+          : 'Tất cả payload <= 300 KB',
+    },
+    listTitle: 'Biểu đồ Waterfall',
+    searchPlaceholder: 'Tìm method hoặc route...',
+    colRequest: 'Request',
+    colDuration: 'Thời gian',
+    showing: (shown, total) => `Hiển thị ${shown} / ${total} request`,
+    noMatches: 'Không có request nào khớp bộ lọc hoặc từ khóa.',
+    filters: {
+      all: 'Tất cả',
+      issues: 'Có lỗi',
+      slow: 'TTFB chậm (>500ms)',
+      duplicate: 'Gọi trùng',
+      heavy: 'Payload nặng (>300KB)',
+      good: 'Ổn',
+    },
+    health: {
+      good: 'Ổn',
+      warning: 'Cảnh báo',
+      critical: 'Nghiêm trọng',
+    },
+    inspector: {
+      title: 'Chi tiết Request',
+      empty:
+        'Chọn một dòng request để xem timing, cảnh báo lỗi và header đã che bí mật.',
+      duration: 'Thời gian',
+      ttfb: 'TTFB',
+      payload: 'Dung lượng',
+      timingHeading: 'Phân rã thời gian',
+      noTiming: 'Không có số liệu timing chi tiết.',
+      findingsHeading: 'Phát hiện từ Rule Engine',
+      noFindings: 'Không kích hoạt luật lỗi nào. Request hoạt động ổn.',
+      headersHeading: 'Headers đã che bí mật',
+      noHeaders: 'Không có header nào cho request này.',
+      showHeaders: (count) => `Xem ${count} header đã che`,
+      hideHeaders: 'Ẩn headers',
+    },
   },
   errors: {
     EMPTY_INPUT: 'File trống hoặc không có request nào trong log.entries.',

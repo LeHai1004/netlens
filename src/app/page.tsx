@@ -4,14 +4,16 @@ import { useEffect, useState } from 'react';
 
 import { DropzoneCard } from '@/components/import/DropzoneCard';
 import { RedactionDiffTable } from '@/components/import/RedactionDiffTable';
-import { Topbar } from '@/components/layout/Topbar';
+import { type AnalyzerTab, Topbar } from '@/components/layout/Topbar';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
 import type { RedactionRules } from '@/lib/core/types';
 import { DICTIONARIES, LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
 
 export default function HomePage() {
   const [locale, setLocale] = useState<Locale>('en');
+  const [activeTab, setActiveTab] = useState<AnalyzerTab>('import');
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
 
@@ -68,51 +70,66 @@ export default function HomePage() {
       <Topbar
         locale={locale}
         onToggleLocale={handleToggleLocale}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        requestCount={worker.data?.spans.length ?? 0}
         dict={dict}
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <DropzoneCard
-          dict={dict}
-          fileName={worker.fileName}
-          isLoading={worker.status === 'loading'}
-          isSampleLoading={sampleLoading}
-          onSelectFile={(file) => {
-            setSampleError(null);
-            void worker.analyzeFile(file);
-          }}
-          onLoadSample={() => void handleLoadSample()}
-          onReset={() => {
-            setSampleError(null);
-            worker.reset();
-          }}
-        />
+        {activeTab === 'import' ? (
+          <>
+            <DropzoneCard
+              dict={dict}
+              fileName={worker.fileName}
+              isLoading={worker.status === 'loading'}
+              isSampleLoading={sampleLoading}
+              onSelectFile={(file) => {
+                setSampleError(null);
+                void worker.analyzeFile(file);
+              }}
+              onLoadSample={() => void handleLoadSample()}
+              onReset={() => {
+                setSampleError(null);
+                worker.reset();
+              }}
+            />
 
-        {worker.status === 'loading' && (
-          <StatusBanner variant="loading" message={dict.status.analyzing} />
-        )}
+            {worker.status === 'loading' && (
+              <StatusBanner variant="loading" message={dict.status.analyzing} />
+            )}
 
-        {(sampleError || (worker.status === 'error' && worker.error)) && (
-          <StatusBanner
-            variant="error"
-            message={
-              sampleError ??
-              (worker.error ? dict.errors[worker.error.code] : '')
-            }
-            detail={worker.error?.message}
-            actionLabel={dict.status.retry}
-            onAction={() => {
-              setSampleError(null);
-              worker.reset();
-            }}
-          />
-        )}
+            {(sampleError || (worker.status === 'error' && worker.error)) && (
+              <StatusBanner
+                variant="error"
+                message={
+                  sampleError ??
+                  (worker.error ? dict.errors[worker.error.code] : '')
+                }
+                detail={worker.error?.message}
+                actionLabel={dict.status.retry}
+                onAction={() => {
+                  setSampleError(null);
+                  worker.reset();
+                }}
+              />
+            )}
 
-        {worker.status === 'success' && worker.data && (
-          <RedactionDiffTable
-            data={worker.data}
-            rules={worker.rules}
-            onToggleRule={handleToggleRule}
+            {worker.status === 'success' && worker.data && (
+              <RedactionDiffTable
+                data={worker.data}
+                rules={worker.rules}
+                onToggleRule={handleToggleRule}
+                onOpenWaterfall={() => setActiveTab('waterfall')}
+                dict={dict}
+              />
+            )}
+          </>
+        ) : (
+          <WaterfallView
+            spans={worker.data?.spans ?? []}
+            findings={worker.data?.findings ?? []}
+            onGoToImport={() => setActiveTab('import')}
             dict={dict}
           />
         )}
