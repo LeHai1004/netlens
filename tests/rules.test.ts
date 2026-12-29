@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { parseExplain } from '../src/lib/core/explain-parser';
 import { parseHar } from '../src/lib/core/har-parser';
 import {
   DEFAULT_REDACTION_RULES,
@@ -12,7 +13,7 @@ import {
   RULES_CONFIG,
   runRules,
 } from '../src/lib/core/rules';
-import type { TraceSpan } from '../src/lib/core/types';
+import type { PlanNode, TraceSpan } from '../src/lib/core/types';
 
 function makeSpan(overrides: Partial<TraceSpan> = {}): TraceSpan {
   return {
@@ -213,5 +214,76 @@ describe('runRules', () => {
         }),
       ])
     );
+  });
+
+  it('detects SEQ_SCAN_HEAVY and ROW_EST_MISMATCH in src/samples/slow-query-explain.json', () => {
+    const samplePath = resolve(
+      process.cwd(),
+      'src/samples/slow-query-explain.json'
+    );
+    const rawExplain = readFileSync(samplePath, 'utf8');
+    const parsed = parseExplain(rawExplain);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const findings = runRules([], parsed.data);
+    expect(findings[0]).toMatchObject({
+      ruleId: 'SEQ_SCAN_HEAVY',
+      severity: 'critical',
+      target: 'Seq Scan on orders',
+    });
+    expect(findings.filter((f) => f.ruleId === 'ROW_EST_MISMATCH')).toHaveLength(
+      2
+    );
+  });
+
+  it('handles estRows = 0 and actualRows = 0 without dividing by zero', () => {
+    const zeroEstHit: PlanNode = {
+      id: 'p-1',
+      nodeType: 'Seq Scan',
+      relation: 'events',
+      actualTimeMs: 50,
+      estRows: 0,
+      actualRows: 10,
+      rowsRemoved: 500,
+      bufferHits: 10,
+      diskReads: 0,
+      children: [],
+    };
+    expect(runRules([], zeroEstHit)).toEqual([
+      expect.objectContaining({
+        ruleId: 'ROW_EST_MISMATCH',
+        severity: 'warning',
+        target: 'Seq Scan on events',
+        metrics: {
+          estRows: 0,
+          actualRows: 10,
+          mismatchFactor: 10,
+        },
+      }),
+    ]);
+
+    const zeroBoth: PlanNode = {
+      ...zeroEstHit,
+      actualRows: 0,
+    };
+    expect(runRules([], zeroBoth)).toEqual([]);
+
+    const zeroActualHit: PlanNode = {
+      ...zeroEstHit,
+      estRows: 25,
+      actualRows: 0,
+    };
+    expect(runRules([], zeroActualHit)).toEqual([
+      expect.objectContaining({
+        ruleId: 'ROW_EST_MISMATCH',
+        severity: 'warning',
+        metrics: {
+          estRows: 25,
+          actualRows: 0,
+          mismatchFactor: 25,
+        },
+      }),
+    ]);
   });
 });

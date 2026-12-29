@@ -7,6 +7,9 @@ export const RULES_CONFIG = {
   duplicateWindowMs: 2000,
   heavyPayloadBytes: 300 * 1024,
   slowServerTtfbMs: 500,
+  seqScanMinTimeRatio: 0.3,
+  seqScanMinRowsRemoved: 1000,
+  rowEstMismatchFactor: 10,
 } as const;
 
 const SEVERITY_RANK: Record<FindingSeverity, number> = {
@@ -190,10 +193,79 @@ function detectHeavyPayloadAndSlowServer(spans: TraceSpan[]): Finding[] {
   return findings;
 }
 
-export function runRules(spans: TraceSpan[], _plan?: PlanNode): Finding[] {
-  void _plan;
+function getRowMismatchRatio(estRows: number, actualRows: number): number | null {
+  if (estRows === 0 && actualRows === 0) {
+    return null;
+  }
+  if (estRows === 0) {
+    return actualRows >= RULES_CONFIG.rowEstMismatchFactor ? actualRows : null;
+  }
+  if (actualRows === 0) {
+    return estRows >= RULES_CONFIG.rowEstMismatchFactor ? estRows : null;
+  }
+  return Math.max(actualRows / estRows, estRows / actualRows);
+}
 
-  if (spans.length === 0) {
+function detectExplainBottlenecks(plan: PlanNode): Finding[] {
+  const findings: Finding[] = [];
+  const rootTimeMs = plan.actualTimeMs;
+
+  const visit = (node: PlanNode) => {
+    const target = node.relation
+      ? `${node.nodeType} on ${node.relation}`
+      : node.nodeType;
+    const rowsRemoved = node.rowsRemoved ?? 0;
+
+    if (
+      node.nodeType === 'Seq Scan' &&
+      rootTimeMs > 0 &&
+      node.actualTimeMs / rootTimeMs >= RULES_CONFIG.seqScanMinTimeRatio &&
+      rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved
+    ) {
+      const sharePct = Math.round((node.actualTimeMs / rootTimeMs) * 100);
+      findings.push({
+        id: `seq-scan-${node.id}`,
+        ruleId: 'SEQ_SCAN_HEAVY',
+        severity: 'critical',
+        target,
+        summary: `Sequential scan took ${Math.round(node.actualTimeMs)}ms (${sharePct}% of total) and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
+        metrics: {
+          actualTimeMs: Math.round(node.actualTimeMs),
+          totalTimeMs: Math.round(rootTimeMs),
+          sharePct,
+          rowsRemoved,
+        },
+      });
+    }
+
+    const ratio = getRowMismatchRatio(node.estRows, node.actualRows);
+    if (ratio !== null && ratio >= RULES_CONFIG.rowEstMismatchFactor) {
+      const roundedRatio = Math.round(ratio * 10) / 10;
+      findings.push({
+        id: `row-mismatch-${node.id}`,
+        ruleId: 'ROW_EST_MISMATCH',
+        severity: 'warning',
+        target,
+        summary: `Planner row estimate is off by ${roundedRatio}x (estimated ${node.estRows} vs actual ${node.actualRows}).`,
+        metrics: {
+          estRows: node.estRows,
+          actualRows: node.actualRows,
+          mismatchFactor: roundedRatio,
+        },
+      });
+    }
+
+    for (const child of node.children) {
+      visit(child);
+    }
+  };
+
+  visit(plan);
+  return findings;
+}
+
+export function runRules(spans: TraceSpan[], plan?: PlanNode): Finding[] {
+  if (spans.length === 0 && !plan) {
     return [];
   }
 
@@ -201,6 +273,7 @@ export function runRules(spans: TraceSpan[], _plan?: PlanNode): Finding[] {
     ...detectNPlusOne(spans),
     ...detectDuplicateCalls(spans),
     ...detectHeavyPayloadAndSlowServer(spans),
+    ...(plan ? detectExplainBottlenecks(plan) : []),
   ];
 
   findings.sort(
