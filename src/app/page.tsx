@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react';
 import { DropzoneCard } from '@/components/import/DropzoneCard';
 import { RedactionDiffTable } from '@/components/import/RedactionDiffTable';
 import { type AnalyzerTab, Topbar } from '@/components/layout/Topbar';
+import { SqlTreeView } from '@/components/sql-tree/SqlTreeView';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
+import { useSqlExplain } from '@/hooks/useSqlExplain';
 import type { RedactionRules } from '@/lib/core/types';
 import { DICTIONARIES, LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
 
@@ -18,6 +20,7 @@ export default function HomePage() {
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   const worker = useAnalyzerWorker();
+  const sql = useSqlExplain();
   const dict = DICTIONARIES[locale];
 
   useEffect(() => {
@@ -73,11 +76,12 @@ export default function HomePage() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         requestCount={worker.data?.spans.length ?? 0}
+        hasSqlPlan={Boolean(sql.analysis)}
         dict={dict}
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {activeTab === 'import' ? (
+        {activeTab === 'import' && (
           <>
             <DropzoneCard
               dict={dict}
@@ -125,11 +129,26 @@ export default function HomePage() {
               />
             )}
           </>
-        ) : (
+        )}
+
+        {activeTab === 'waterfall' && (
           <WaterfallView
             spans={worker.data?.spans ?? []}
             findings={worker.data?.findings ?? []}
             onGoToImport={() => setActiveTab('import')}
+            dict={dict}
+          />
+        )}
+
+        {activeTab === 'sql' && (
+          <SqlTreeView
+            analysis={sql.analysis}
+            error={sql.error}
+            sampleLoading={sql.sampleLoading}
+            sampleError={sql.sampleError}
+            onAnalyzeText={sql.analyzeText}
+            onLoadSample={() => void sql.loadSample(dict.sqlTree.sampleLoadFailed)}
+            onClear={sql.clear}
             dict={dict}
           />
         )}

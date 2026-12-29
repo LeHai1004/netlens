@@ -31,5 +31,10 @@
 - **Bộ lọc & Tìm kiếm:** Tìm theo `method / route` + filter chips (`All`, `Issues`, `Slow TTFB (>500ms)`, `Duplicate`, `Heavy (>300KB)`, `Good`).
 - **Span Inspector:** Hiển thị Method/Route/Status, Duration/TTFB/Payload, thanh Timing Breakdown 4 pha (`DNS`, `Connect`, `TTFB`, `Download`), danh sách Rule Engine Findings khớp với span đang chọn, và Sanitized Headers (thu gọn/mở rộng, đã qua Redactor).
 
-## 4. Lưu ý tách Tab 3 (Bước 10 — nhắc sẵn)
-- Không dính nhãn `slow-ecommerce.har` cho Tab 3 (SQL EXPLAIN Tree). Nếu người dùng mới nạp `.har` mà chuyển sang Tab 3 thì hiện ô dán JSON `EXPLAIN` riêng kèm nút *Load Sample: Slow SQL EXPLAIN*.
+## 4. Tab 3 — SQL EXPLAIN Tree (Bước 10)
+- **Tách hoàn toàn khỏi `.har`:** Không dính nhãn `slow-ecommerce.har` ở Tab 3. Nếu người dùng mới nạp `.har` ở Tab 1 mà chuyển sang Tab 3 thì hiện ô dán JSON `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` riêng kèm nút **Load Sample: Slow SQL EXPLAIN** (`public/samples/slow-query-explain.json`).
+- **Cây thực thi bằng React Flow (`@xyflow/react`):**
+  - Tự động tính tọa độ cây cân đối theo chiều rộng nhánh con, hỗ trợ kéo pan/zoom, `Controls` và `fitView`.
+  - Tô màu node theo kết quả Luật 4 (`SEQ_SCAN_HEAVY` đỏ kèm `%` thời gian, `ROW_EST_MISMATCH` vàng, node ổn/index xanh).
+  - Bấm vào bất kỳ node nào trên cây để xem chi tiết ở cột **SQL Inspector** (Buffer hits, Disk reads, thanh so sánh Estimated vs Actual rows, và danh sách Rule Engine Findings của node đó).
+- **Trạng thái lỗi:** Dán JSON sai/rỗng/sai schema hiện `StatusBanner` rõ lỗi (`EMPTY_INPUT`, `INVALID_JSON`, `INVALID_SCHEMA`, `TOO_LARGE`), không trắng trang.

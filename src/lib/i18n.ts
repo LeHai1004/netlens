@@ -102,6 +102,41 @@ export interface Dictionary {
       hideHeaders: string;
     };
   };
+  sqlTree: {
+    emptyTitle: string;
+    emptySubtitle: string;
+    pasteLabel: string;
+    pastePlaceholder: string;
+    analyzeButton: string;
+    loadSample: string;
+    loadingSample: string;
+    sampleLoadFailed: string;
+    activePlan: string;
+    pastedSource: string;
+    clearPlan: string;
+    treeTitle: string;
+    treeHint: string;
+    bottleneckBadge: (pct: number) => string;
+    mismatchBadge: string;
+    indexedBadge: string;
+    okBadge: string;
+    rowsRemoved: (count: string) => string;
+    estVsActual: (est: string, actual: string) => string;
+    inspector: {
+      title: string;
+      empty: string;
+      actualTime: string;
+      timeShare: string;
+      bufferHits: string;
+      diskReads: string;
+      rowEstimation: string;
+      estimated: string;
+      actual: string;
+      rowsRemoved: string;
+      findingsHeading: string;
+      noFindings: string;
+    };
+  };
   errors: Record<ParseError['code'], string>;
 }
 
@@ -223,6 +258,43 @@ const en: Dictionary = {
       noHeaders: 'No headers captured for this span.',
       showHeaders: (count) => `Show ${count} sanitized headers`,
       hideHeaders: 'Hide headers',
+    },
+  },
+  sqlTree: {
+    emptyTitle: 'Paste PostgreSQL EXPLAIN ANALYZE JSON',
+    emptySubtitle:
+      'Run EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) in PostgreSQL and paste the output below, or load the sample plan.',
+    pasteLabel: 'EXPLAIN JSON input',
+    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
+    analyzeButton: 'Analyze EXPLAIN Plan',
+    loadSample: 'Load Sample: Slow SQL EXPLAIN',
+    loadingSample: 'Loading sample...',
+    sampleLoadFailed:
+      'Could not fetch sample EXPLAIN JSON from /samples/slow-query-explain.json.',
+    activePlan: 'Active SQL plan',
+    pastedSource: 'Pasted EXPLAIN JSON',
+    clearPlan: 'Clear plan',
+    treeTitle: 'Execution Plan Tree',
+    treeHint: 'Drag to pan • Scroll to zoom • Click any node to inspect',
+    bottleneckBadge: (pct) => `BOTTLENECK: ${pct}% time`,
+    mismatchBadge: 'Row Est. Mismatch',
+    indexedBadge: 'Indexed Access',
+    okBadge: 'Execution Node',
+    rowsRemoved: (count) => `rows removed: ${count}`,
+    estVsActual: (est, actual) => `est: ${est} vs actual: ${actual}`,
+    inspector: {
+      title: 'SQL Inspector',
+      empty: 'Click a node in the execution tree to inspect buffers, rows, and findings.',
+      actualTime: 'Actual time',
+      timeShare: 'Share of total',
+      bufferHits: 'Buffer hits',
+      diskReads: 'Disk reads',
+      rowEstimation: 'Row Estimation',
+      estimated: 'Estimated rows',
+      actual: 'Actual rows',
+      rowsRemoved: 'Rows removed by filter',
+      findingsHeading: 'Rule Engine Findings',
+      noFindings: 'No bottleneck detected on this node.',
     },
   },
   errors: {
@@ -350,6 +422,43 @@ const vi: Dictionary = {
       noHeaders: 'Không có header nào cho request này.',
       showHeaders: (count) => `Xem ${count} header đã che`,
       hideHeaders: 'Ẩn headers',
+    },
+  },
+  sqlTree: {
+    emptyTitle: 'Dán JSON EXPLAIN ANALYZE của PostgreSQL',
+    emptySubtitle:
+      'Chạy lệnh EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) trong PostgreSQL rồi dán vào ô dưới, hoặc nạp mẫu để xem cây thực thi.',
+    pasteLabel: 'Dữ liệu EXPLAIN JSON',
+    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
+    analyzeButton: 'Phân tích EXPLAIN Plan',
+    loadSample: 'Nạp mẫu: Slow SQL EXPLAIN',
+    loadingSample: 'Đang nạp mẫu...',
+    sampleLoadFailed:
+      'Không tải được file mẫu từ /samples/slow-query-explain.json.',
+    activePlan: 'Kế hoạch SQL đang mở',
+    pastedSource: 'EXPLAIN JSON vừa dán',
+    clearPlan: 'Xóa kế hoạch',
+    treeTitle: 'Cây kế hoạch thực thi SQL',
+    treeHint: 'Kéo để di chuyển • Cuộn để phóng to/thu nhỏ • Bấm vào node để xem chi tiết',
+    bottleneckBadge: (pct) => `NGHẼN: ${pct}% thời gian`,
+    mismatchBadge: 'Lệch ước lượng dòng',
+    indexedBadge: 'Quét qua Index',
+    okBadge: 'Node thực thi',
+    rowsRemoved: (count) => `đã lọc bỏ: ${count} dòng`,
+    estVsActual: (est, actual) => `ước tính: ${est} vs thực tế: ${actual}`,
+    inspector: {
+      title: 'Chi tiết SQL Node',
+      empty: 'Bấm vào một node trên cây để xem buffer, số dòng ước lượng và cảnh báo.',
+      actualTime: 'Thời gian thực',
+      timeShare: 'Tỷ trọng tổng',
+      bufferHits: 'Buffer hits (RAM)',
+      diskReads: 'Disk reads (Ổ đĩa)',
+      rowEstimation: 'Ước lượng số dòng',
+      estimated: 'Ước tính (Est.)',
+      actual: 'Thực tế (Actual)',
+      rowsRemoved: 'Số dòng bị lọc bỏ',
+      findingsHeading: 'Phát hiện từ Rule Engine',
+      noFindings: 'Node này không có điểm nghẽn nào.',
     },
   },
   errors: {

@@ -30,3 +30,21 @@
 - `docs/references/diagrams.md` — 5 sơ đồ Mermaid (kiến trúc tổng thể, pipeline nén ngữ cảnh, sequence flow, waterfall N+1, lộ trình 4 Phase).
 - `docs/references/figma-ui/` — Bản thiết kế giao diện Vite/React xuất từ Figma Make. **CHỈ dùng tham khảo UI/CSS/màu sắc** khi dựng component Next.js; không chạy trực tiếp làm app chính, và **không** xóa/sửa nội dung bên trong.
 - `docs/references/NetLens_Tai_Lieu_Thiet_Ke_Va_Lo_Trinh.docx` — Tài liệu thiết kế kiến trúc, đặc tả kỹ thuật và lộ trình 4 Phase v1.0 (bản gốc lưu trữ).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

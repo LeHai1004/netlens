@@ -5,7 +5,7 @@ import { Activity, GitFork, Globe2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import type { Dictionary, Locale } from '@/lib/i18n';
 
-export type AnalyzerTab = 'import' | 'waterfall';
+export type AnalyzerTab = 'import' | 'waterfall' | 'sql';
 
 interface TopbarProps {
   locale: Locale;
@@ -13,6 +13,7 @@ interface TopbarProps {
   activeTab: AnalyzerTab;
   onSelectTab: (tab: AnalyzerTab) => void;
   requestCount?: number;
+  hasSqlPlan?: boolean;
   dict: Dictionary;
 }
 
@@ -22,6 +23,7 @@ export function Topbar({
   activeTab,
   onSelectTab,
   requestCount = 0,
+  hasSqlPlan = false,
   dict,
 }: TopbarProps) {
   const tabClass = (isActive: boolean) =>
@@ -98,15 +100,17 @@ export function Topbar({
         <button
           type="button"
           role="tab"
-          aria-selected="false"
-          disabled
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-zinc-500"
+          aria-selected={activeTab === 'sql'}
+          onClick={() => onSelectTab('sql')}
+          className={tabClass(activeTab === 'sql')}
         >
           <GitFork className="size-3.5" />
           {dict.tabs.sql}
-          <Badge tone="neutral" className="text-[10px]">
-            {dict.tabs.comingSoon}
-          </Badge>
+          {hasSqlPlan && (
+            <Badge tone="emerald" className="text-[10px]">
+              SQL
+            </Badge>
+          )}
         </button>
       </nav>
     </header>
