@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -16,10 +16,14 @@ import { SqlTreeView } from '@/components/sql-tree/SqlTreeView';
 import { Badge } from '@/components/ui/Badge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
+import { useLocale } from '@/hooks/useLocale';
 import { runRules } from '@/lib/core/rules';
 import type { PlanNode, TraceSpan } from '@/lib/core/types';
-import { DICTIONARIES, LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
-import { getDeleteToken } from '@/lib/snapshot-storage';
+import { DICTIONARIES, type Locale } from '@/lib/i18n';
+import {
+  getDeleteToken,
+  subscribeDeleteTokens,
+} from '@/lib/snapshot-storage';
 import type { AIDiagnosis } from '@/lib/validation';
 import { SnapshotDeleteCard } from './SnapshotDeleteCard';
 
@@ -63,31 +67,23 @@ export function SnapshotViewer() {
   const params = useParams<{ id: string }>();
   const snapshotId = typeof params?.id === 'string' ? params.id : '';
 
-  const [locale, setLocale] = useState<Locale>('en');
-  const [view, setView] = useState<ViewState>({ kind: 'loading' });
-  const [savedToken, setSavedToken] = useState<string | null>(null);
+  const { locale, toggleLocale } = useLocale();
+  const [view, setView] = useState<ViewState>(() =>
+    snapshotId ? { kind: 'loading' } : { kind: 'not_found' }
+  );
+  const savedToken = useSyncExternalStore(
+    subscribeDeleteTokens,
+    () => getDeleteToken(snapshotId),
+    () => null
+  );
   const dict = DICTIONARIES[locale];
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (saved === 'en' || saved === 'vi') {
-        setLocale(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
     if (!snapshotId) {
-      setView({ kind: 'not_found' });
       return;
     }
 
-    setSavedToken(getDeleteToken(snapshotId));
     let cancelled = false;
-    setView({ kind: 'loading' });
 
     async function load() {
       try {
@@ -131,16 +127,6 @@ export function SnapshotViewer() {
     };
   }, [snapshotId]);
 
-  const handleToggleLocale = () => {
-    const next: Locale = locale === 'en' ? 'vi' : 'en';
-    setLocale(next);
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
-  };
-
   const findings = useMemo(() => {
     if (view.kind !== 'ready') return [];
     const { payload } = view.snapshot;
@@ -179,7 +165,7 @@ export function SnapshotViewer() {
 
             <button
               type="button"
-              onClick={handleToggleLocale}
+              onClick={toggleLocale}
               aria-label="Toggle language EN/VI"
               className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
             >

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { AiDiagnosisCard } from '@/components/ai/AiDiagnosisCard';
 import { DropzoneCard } from '@/components/import/DropzoneCard';
@@ -12,9 +12,10 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useAiDiagnosis } from '@/hooks/useAiDiagnosis';
 import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
+import { useLocale } from '@/hooks/useLocale';
 import { useSqlExplain } from '@/hooks/useSqlExplain';
 import type { RedactionRules, TraceSpan } from '@/lib/core/types';
-import { DICTIONARIES, LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
+import { DICTIONARIES } from '@/lib/i18n';
 
 function computeTotalDurationMs(spans: TraceSpan[]): number {
   if (spans.length === 0) return 0;
@@ -29,7 +30,7 @@ function computeTotalDurationMs(spans: TraceSpan[]): number {
 }
 
 export default function HomePage() {
-  const [locale, setLocale] = useState<Locale>('en');
+  const { locale, toggleLocale } = useLocale();
   const [activeTab, setActiveTab] = useState<AnalyzerTab>('import');
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -40,27 +41,6 @@ export default function HomePage() {
   const harAi = useAiDiagnosis();
   const sqlAi = useAiDiagnosis();
   const dict = DICTIONARIES[locale];
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (saved === 'en' || saved === 'vi') {
-        setLocale(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const handleToggleLocale = () => {
-    const next: Locale = locale === 'en' ? 'vi' : 'en';
-    setLocale(next);
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
-  };
 
   const handleLoadSample = async () => {
     setSampleError(null);
@@ -154,7 +134,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-canvas text-zinc-100">
       <Topbar
         locale={locale}
-        onToggleLocale={handleToggleLocale}
+        onToggleLocale={toggleLocale}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         requestCount={worker.data?.spans.length ?? 0}
