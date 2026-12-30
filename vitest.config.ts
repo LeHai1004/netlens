@@ -10,6 +10,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
-    exclude: ["node_modules/**", "docs/**", ".next/**"],
+    exclude: ["node_modules/**", "docs/**", "collector/**", ".next/**"],
   },
 });

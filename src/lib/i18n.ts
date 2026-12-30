@@ -137,6 +137,78 @@ export interface Dictionary {
       noFindings: string;
     };
   };
+  ai: {
+    heading: string;
+    subtitle: string;
+    cachedBadge: string;
+    tokenBadge: (tokens: number) => string;
+    runButton: string;
+    rerunButton: string;
+    running: string;
+    noFindingsHint: string;
+    rootCause: string;
+    impact: string;
+    suggestedFix: string;
+    codeSnippet: string;
+    copyCode: string;
+    errors: {
+      notConfigured: string;
+      rateLimited: string;
+      providerFailed: string;
+      generic: string;
+    };
+  };
+  share: {
+    button: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    titleLabel: string;
+    ttlLabel: string;
+    ttlOption: (days: number) => string;
+    includesAi: string;
+    noAiYet: string;
+    privacyNote: string;
+    createButton: string;
+    creating: string;
+    close: string;
+    successHeading: string;
+    shareUrlLabel: string;
+    copyLink: string;
+    openSnapshot: string;
+    deleteTokenLabel: string;
+    deleteTokenSavedHint: string;
+    copyToken: string;
+    serverRescanNote: (count: number) => string;
+    errors: {
+      notConfigured: string;
+      tooLarge: string;
+      rateLimited: string;
+      generic: string;
+    };
+  };
+  snapshot: {
+    loading: string;
+    readOnlyBadge: string;
+    backHome: string;
+    createdAt: string;
+    expiresAt: string;
+    redactedBadge: (count: number) => string;
+    notFoundTitle: string;
+    notFoundBody: string;
+    loadErrorTitle: string;
+    deleteHeading: string;
+    ownerKeyFound: string;
+    deleteButton: string;
+    confirmDelete: string;
+    cancel: string;
+    deleting: string;
+    manualTokenToggle: string;
+    manualTokenPlaceholder: string;
+    deletedTitle: string;
+    deletedBody: string;
+    deleteForbidden: string;
+    deleteError: string;
+  };
   errors: Record<ParseError['code'], string>;
 }
 
@@ -296,6 +368,93 @@ const en: Dictionary = {
       findingsHeading: 'Rule Engine Findings',
       noFindings: 'No bottleneck detected on this node.',
     },
+  },
+  ai: {
+    heading: 'AI Root-Cause Diagnosis',
+    subtitle:
+      'Sends only the compact redacted findings summary (~180 tokens) — never raw traces or secrets.',
+    cachedBadge: 'Cached AI Diagnosis • 0 API calls',
+    tokenBadge: (tokens) => `~${tokens} tokens • redacted summary only`,
+    runButton: 'Diagnose with AI',
+    rerunButton: 'Re-run AI Diagnosis',
+    running: 'Analyzing compact findings with AI...',
+    noFindingsHint:
+      'No bottlenecks were flagged by the Rule Engine, so AI diagnosis is optional.',
+    rootCause: 'Root Cause',
+    impact: 'Impact',
+    suggestedFix: 'Suggested Fix',
+    codeSnippet: 'Suggested Code / SQL',
+    copyCode: 'Copy snippet',
+    errors: {
+      notConfigured:
+        'AI diagnosis is not configured on this server (missing AI_API_KEY in .env.local).',
+      rateLimited:
+        'Rate limit reached (10 requests/min). Please wait a moment and try again.',
+      providerFailed:
+        'The AI provider timed out or returned an invalid response. Please try again.',
+      generic: 'Could not complete AI diagnosis. Please try again.',
+    },
+  },
+  share: {
+    button: 'Share',
+    modalTitle: 'Share Sanitized Snapshot',
+    modalSubtitle:
+      'Creates a read-only link (/s/[id]). Server re-scans all fields with Redactor before saving.',
+    titleLabel: 'Snapshot title',
+    ttlLabel: 'Auto-expire after',
+    ttlOption: (days) => `${days} days`,
+    includesAi: 'Includes AI diagnosis (cached for viewers)',
+    noAiYet: 'No AI diagnosis attached yet',
+    privacyNote:
+      'Only sanitized metadata, timings, and redacted payloads are saved. Raw .har files and secrets are never uploaded.',
+    createButton: 'Create Share Link',
+    creating: 'Saving sanitized snapshot...',
+    close: 'Close',
+    successHeading: 'Snapshot is ready to share',
+    shareUrlLabel: 'Capability URL (read-only)',
+    copyLink: 'Copy link',
+    openSnapshot: 'Open snapshot',
+    deleteTokenLabel: 'Delete key (saved to this browser)',
+    deleteTokenSavedHint:
+      'Stored in your localStorage so you can delete this snapshot later. Copy it if you may delete from another device.',
+    copyToken: 'Copy delete key',
+    serverRescanNote: (count) =>
+      count > 0
+        ? `Server re-scan caught and redacted ${count} extra sensitive field(s).`
+        : 'Server re-scan verified 0 remaining secrets.',
+    errors: {
+      notConfigured:
+        'Snapshot storage is not configured on this server (missing DATABASE_URL).',
+      tooLarge: 'Snapshot payload exceeds the 512 KB share limit.',
+      rateLimited:
+        'Too many share requests (20/min). Please wait a moment and try again.',
+      generic: 'Could not create snapshot. Please try again.',
+    },
+  },
+  snapshot: {
+    loading: 'Loading shared snapshot...',
+    readOnlyBadge: 'Shared Snapshot • Read-only',
+    backHome: 'Analyze your own trace',
+    createdAt: 'Created',
+    expiresAt: 'Expires',
+    redactedBadge: (count) => `${count} sensitive fields redacted`,
+    notFoundTitle: 'Snapshot not found or expired',
+    notFoundBody:
+      'This link may be invalid, expired, or permanently deleted by its creator.',
+    loadErrorTitle: 'Could not load snapshot',
+    deleteHeading: 'Snapshot Ownership',
+    ownerKeyFound: 'Delete key found on this browser',
+    deleteButton: 'Delete snapshot',
+    confirmDelete: 'Confirm permanent delete',
+    cancel: 'Cancel',
+    deleting: 'Deleting...',
+    manualTokenToggle: 'Use a delete key manually',
+    manualTokenPlaceholder: 'Paste deleteToken...',
+    deletedTitle: 'Snapshot permanently deleted',
+    deletedBody:
+      'This snapshot has been removed from PostgreSQL and its link is no longer accessible.',
+    deleteForbidden: 'Invalid delete key (HTTP 403 Forbidden).',
+    deleteError: 'Could not delete snapshot. Please try again.',
   },
   errors: {
     EMPTY_INPUT: 'The file is empty or contains no network entries.',
@@ -460,6 +619,93 @@ const vi: Dictionary = {
       findingsHeading: 'Phát hiện từ Rule Engine',
       noFindings: 'Node này không có điểm nghẽn nào.',
     },
+  },
+  ai: {
+    heading: 'Chẩn đoán nguyên nhân gốc bằng AI',
+    subtitle:
+      'Chỉ gửi bản tóm tắt lỗi đã lọc sạch (~180 tokens) — tuyệt đối không gửi file gốc hay bí mật.',
+    cachedBadge: 'Kết quả AI đã lưu sẵn • 0 lượt gọi API',
+    tokenBadge: (tokens) => `~${tokens} tokens • chỉ bản tóm tắt sạch`,
+    runButton: 'Chẩn đoán bằng AI',
+    rerunButton: 'Chạy lại chẩn đoán AI',
+    running: 'Đang gửi tóm tắt gọn cho AI phân tích...',
+    noFindingsHint:
+      'Rule Engine chưa bắt lỗi nào, nhưng bạn vẫn có thể gọi AI nếu cần kiểm tra tổng quan.',
+    rootCause: 'Nguyên nhân gốc',
+    impact: 'Tác động',
+    suggestedFix: 'Cách sửa đề xuất',
+    codeSnippet: 'Đoạn code / SQL gợi ý',
+    copyCode: 'Sao chép code',
+    errors: {
+      notConfigured:
+        'Server chưa cấu hình AI (cần điền AI_API_KEY trong file .env.local).',
+      rateLimited:
+        'Đã vượt giới hạn gọi AI (10 lần/phút). Vui lòng đợi lát rồi thử lại.',
+      providerFailed:
+        'Nhà cung cấp AI phản hồi lỗi hoặc quá thời gian chờ. Vui lòng thử lại.',
+      generic: 'Không thể chẩn đoán bằng AI lúc này. Vui lòng thử lại.',
+    },
+  },
+  share: {
+    button: 'Chia sẻ',
+    modalTitle: 'Chia sẻ bản chụp sạch (Snapshot)',
+    modalSubtitle:
+      'Tạo link chỉ đọc (/s/[id]). Server sẽ quét Redactor lần 2 trước khi lưu PostgreSQL.',
+    titleLabel: 'Tiêu đề bản chụp',
+    ttlLabel: 'Tự động hết hạn sau',
+    ttlOption: (days) => `${days} ngày`,
+    includesAi: 'Kèm kết quả chẩn đoán AI (lưu sẵn cho người xem)',
+    noAiYet: 'Chưa kèm kết quả AI',
+    privacyNote:
+      'Chỉ lưu metadata, timing và dữ liệu đã che bí mật. File .har gốc & mật khẩu không bao giờ bị tải lên.',
+    createButton: 'Tạo link chia sẻ',
+    creating: 'Đang lưu bản chụp sạch...',
+    close: 'Đóng',
+    successHeading: 'Đã tạo link chia sẻ thành công',
+    shareUrlLabel: 'Đường dẫn chia sẻ (chỉ đọc)',
+    copyLink: 'Sao chép link',
+    openSnapshot: 'Mở xem ngay',
+    deleteTokenLabel: 'Chìa khóa xóa (đã tự lưu trên trình duyệt này)',
+    deleteTokenSavedHint:
+      'Đã lưu sẵn trong localStorage để bạn tự xóa sau này. Hãy sao chép nếu muốn xóa từ máy khác.',
+    copyToken: 'Sao chép mã xóa',
+    serverRescanNote: (count) =>
+      count > 0
+        ? `Server quét lại và che thêm ${count} trường nhạy cảm.`
+        : 'Server quét lại xác nhận sạch 0 bí mật.',
+    errors: {
+      notConfigured:
+        'Server chưa cấu hình kho lưu trữ (thiếu DATABASE_URL).',
+      tooLarge: 'Dữ liệu bản chụp vượt quá giới hạn chia sẻ 512 KB.',
+      rateLimited:
+        'Bạn chia sẻ quá nhanh (20 lần/phút). Vui lòng đợi lát rồi thử lại.',
+      generic: 'Không thể tạo link chia sẻ. Vui lòng thử lại.',
+    },
+  },
+  snapshot: {
+    loading: 'Đang tải bản chụp được chia sẻ...',
+    readOnlyBadge: 'Bản chụp chia sẻ • Chỉ đọc',
+    backHome: 'Phân tích file của bạn',
+    createdAt: 'Tạo lúc',
+    expiresAt: 'Hết hạn',
+    redactedBadge: (count) => `Đã che ${count} trường nhạy cảm`,
+    notFoundTitle: 'Không tìm thấy hoặc bản chụp đã hết hạn',
+    notFoundBody:
+      'Đường dẫn này không tồn tại, đã quá hạn tự xóa, hoặc đã bị người tạo xóa vĩnh viễn.',
+    loadErrorTitle: 'Không tải được bản chụp',
+    deleteHeading: 'Quyền quản lý bản chụp',
+    ownerKeyFound: 'Máy này đang giữ chìa khóa xóa',
+    deleteButton: 'Xóa bản chụp',
+    confirmDelete: 'Xác nhận xóa vĩnh viễn',
+    cancel: 'Hủy',
+    deleting: 'Đang xóa...',
+    manualTokenToggle: 'Nhập mã xóa thủ công',
+    manualTokenPlaceholder: 'Dán deleteToken vào đây...',
+    deletedTitle: 'Đã xóa vĩnh viễn bản chụp',
+    deletedBody:
+      'Bản chụp đã bị xóa khỏi PostgreSQL và đường dẫn này không còn truy cập được nữa.',
+    deleteForbidden: 'Sai mã xóa (HTTP 403 Forbidden).',
+    deleteError: 'Không thể xóa bản chụp. Vui lòng thử lại.',
   },
   errors: {
     EMPTY_INPUT: 'File trống hoặc không có request nào trong log.entries.',
