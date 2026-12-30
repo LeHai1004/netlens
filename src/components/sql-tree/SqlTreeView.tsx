@@ -2,7 +2,7 @@
 
 import '@xyflow/react/dist/style.css';
 
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Background, Controls, ReactFlow } from '@xyflow/react';
 import { Database, GitFork, Sparkles, Trash2 } from 'lucide-react';
 
@@ -28,12 +28,14 @@ export interface SqlAnalysisState {
 
 interface SqlTreeViewProps {
   analysis: SqlAnalysisState | null;
-  error: ParseError | null;
-  sampleLoading: boolean;
-  sampleError: string | null;
-  onAnalyzeText: (rawText: string, sourceName: string) => void;
-  onLoadSample: () => void;
-  onClear: () => void;
+  error?: ParseError | null;
+  sampleLoading?: boolean;
+  sampleError?: string | null;
+  readOnly?: boolean;
+  aiSlot?: ReactNode;
+  onAnalyzeText?: (rawText: string, sourceName: string) => void;
+  onLoadSample?: () => void;
+  onClear?: () => void;
   dict: Dictionary;
 }
 
@@ -41,9 +43,11 @@ const NODE_TYPES = { planNode: PlanNodeCard };
 
 export function SqlTreeView({
   analysis,
-  error,
-  sampleLoading,
-  sampleError,
+  error = null,
+  sampleLoading = false,
+  sampleError = null,
+  readOnly = false,
+  aiSlot,
   onAnalyzeText,
   onLoadSample,
   onClear,
@@ -109,7 +113,7 @@ export function SqlTreeView({
           <div className="mt-3 flex justify-end">
             <button
               type="button"
-              onClick={() => onAnalyzeText(rawInput, dict.sqlTree.pastedSource)}
+              onClick={() => onAnalyzeText?.(rawInput, dict.sqlTree.pastedSource)}
               className="inline-flex items-center gap-2 rounded-lg border border-blue-500/35 bg-blue-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-500"
             >
               <GitFork className="size-3.5" />
@@ -157,18 +161,22 @@ export function SqlTreeView({
           </Badge>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedNodeId(null);
-            onClear();
-          }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
-        >
-          <Trash2 className="size-3.5" />
-          {dict.sqlTree.clearPlan}
-        </button>
+        {!readOnly && onClear && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedNodeId(null);
+              onClear();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100"
+          >
+            <Trash2 className="size-3.5" />
+            {dict.sqlTree.clearPlan}
+          </button>
+        )}
       </div>
+
+      {aiSlot}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
