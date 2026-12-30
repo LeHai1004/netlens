@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, GitFork, Globe2, ShieldCheck } from 'lucide-react';
+import { Activity, GitFork, Globe2, Share2, ShieldCheck } from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
 import type { Dictionary, Locale } from '@/lib/i18n';
@@ -14,6 +14,8 @@ interface TopbarProps {
   onSelectTab: (tab: AnalyzerTab) => void;
   requestCount?: number;
   hasSqlPlan?: boolean;
+  canShare?: boolean;
+  onOpenShare?: () => void;
   dict: Dictionary;
 }
 
@@ -24,6 +26,8 @@ export function Topbar({
   onSelectTab,
   requestCount = 0,
   hasSqlPlan = false,
+  canShare = false,
+  onOpenShare,
   dict,
 }: TopbarProps) {
   const tabClass = (isActive: boolean) =>
@@ -52,6 +56,17 @@ export function Topbar({
           <Badge tone="emerald" className="hidden md:inline-flex">
             {dict.privacyPill}
           </Badge>
+
+          {canShare && onOpenShare && (
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/35 bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-500"
+            >
+              <Share2 className="size-3.5" />
+              <span>{dict.share.button}</span>
+            </button>
+          )}
 
           <button
             type="button"

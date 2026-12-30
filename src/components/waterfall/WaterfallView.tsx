@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Activity, ArrowRight } from 'lucide-react';
 
 import { RULES_CONFIG } from '@/lib/core/rules';
@@ -20,7 +20,8 @@ import { type EnrichedSpan, WaterfallList } from './WaterfallList';
 interface WaterfallViewProps {
   spans: TraceSpan[];
   findings: Finding[];
-  onGoToImport: () => void;
+  onGoToImport?: () => void;
+  aiSlot?: ReactNode;
   dict: Dictionary;
 }
 
@@ -51,6 +52,7 @@ export function WaterfallView({
   spans,
   findings,
   onGoToImport,
+  aiSlot,
   dict,
 }: WaterfallViewProps) {
   const [filter, setFilter] = useState<WaterfallFilter>('all');
@@ -104,14 +106,16 @@ export function WaterfallView({
             {dict.waterfall.emptyTitle}
           </h2>
           <p className="text-xs text-muted">{dict.waterfall.emptyBody}</p>
-          <button
-            type="button"
-            onClick={onGoToImport}
-            className="inline-flex items-center gap-2 rounded-lg border border-blue-500/35 bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-500"
-          >
-            {dict.waterfall.openImport}
-            <ArrowRight className="size-3.5" />
-          </button>
+          {onGoToImport && (
+            <button
+              type="button"
+              onClick={onGoToImport}
+              className="inline-flex items-center gap-2 rounded-lg border border-blue-500/35 bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-500"
+            >
+              {dict.waterfall.openImport}
+              <ArrowRight className="size-3.5" />
+            </button>
+          )}
         </div>
       </section>
     );
@@ -130,6 +134,8 @@ export function WaterfallView({
         findingCount={findings.length}
         dict={dict}
       />
+
+      {aiSlot}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <WaterfallList
