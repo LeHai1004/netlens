@@ -56,33 +56,42 @@ interface ShareModalProps {
 const TTL_OPTIONS = [7, 14, 30] as const;
 
 export function ShareModal({ open, draft, onClose, dict }: ShareModalProps) {
-  const [title, setTitle] = useState('');
+  if (!open || !draft) {
+    return null;
+  }
+
+  return (
+    <ShareModalDialog
+      key={`${draft.kind}:${draft.defaultTitle}:${Boolean(draft.aiResult)}`}
+      draft={draft}
+      onClose={onClose}
+      dict={dict}
+    />
+  );
+}
+
+function ShareModalDialog({
+  draft,
+  onClose,
+  dict,
+}: {
+  draft: ShareDraft;
+  onClose: () => void;
+  dict: Dictionary;
+}) {
+  const [title, setTitle] = useState(() => draft.defaultTitle.slice(0, 120));
   const [ttlDays, setTtlDays] = useState<number>(14);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedSnapshot | null>(null);
 
   useEffect(() => {
-    if (!open || !draft) return;
-    setTitle(draft.defaultTitle.slice(0, 120));
-    setTtlDays(14);
-    setSubmitting(false);
-    setErrorMessage(null);
-    setCreated(null);
-  }, [open, draft]);
-
-  useEffect(() => {
-    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open || !draft) {
-    return null;
-  }
+  }, [onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
