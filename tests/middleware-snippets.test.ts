@@ -26,7 +26,7 @@ describe('middleware-snippets (Step 18 security & coverage)', () => {
     }
   });
 
-  it('gates every snippet behind a development/env guard', () => {
+  it('gates every snippet behind a development/env guard and uses safe cleanup patterns', () => {
     for (const snippet of MIDDLEWARE_SNIPPETS) {
       const hasDevGuard =
         snippet.code.includes('IsDevelopment') ||
@@ -35,5 +35,15 @@ describe('middleware-snippets (Step 18 security & coverage)', () => {
         snippet.code.includes('@Profile("dev")');
       expect(hasDevGuard).toBe(true);
     }
+
+    const aspnet = MIDDLEWARE_SNIPPETS.find((s) => s.id === 'aspnet')!;
+    expect(aspnet.code).toContain('ConcurrentQueue');
+    expect(aspnet.code).toContain('finally');
+    expect(aspnet.code).toContain('NetLensContext.SqlLogs.Value = null');
+
+    const nextjs = MIDDLEWARE_SNIPPETS.find((s) => s.id === 'nextjs')!;
+    expect(nextjs.envHint).toContain('NETLENS_ENABLED=true');
+    expect(nextjs.code).toContain('resolveIngestUrl');
+    expect(nextjs.code).toContain('finally');
   });
 });

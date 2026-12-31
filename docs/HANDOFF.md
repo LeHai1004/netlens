@@ -57,9 +57,20 @@
   - Nâng cấp `src/lib/core/rules.ts` Luật 4 (`SEQ_SCAN_HEAVY` khớp `Seq Scan`, `Parallel Seq Scan`, `Table Scan`, `Clustered Index Scan`, `Full Table Scan (ALL)`, `Full Index Scan (index)`) và `layout.ts` (không đánh nhãn xanh `Indexed Access` cho full scan).
   - Thêm 2 bộ mẫu mới (`sqlserver-slow-plan.sqlplan`, `mysql-slow-explain.json`) ở cả `src/samples/` & `public/samples/`; nâng cấp `useSqlExplain.ts`, `SqlTreeView.tsx`, `Badge.tsx`, `i18n.ts`, `page.tsx` hỗ trợ kéo-thả/chọn file `.sqlplan`/`.xml`/`.json`, 3 nút nạp mẫu nhanh, hướng dẫn xuất plan 3 DB, badge hệ DB tự nhận diện và thông báo lỗi riêng cho Tab 3.
   - Mở rộng `tests/explain-parser.test.ts` (11 tests) và `tests/rules.test.ts` (12 tests) → `98/98` tests pass.
+- **Bước 19 hoàn tất (đã commit & merge về `develop`):**
+  - Đã chạy Subagent Reviewer độc lập (`research`, chỉ đọc) soi toàn bộ Phase 4 (Bước 16, 17, 18, 18b) theo ranh giới `AGENTS.md`, spec bảo mật và checklist ca biên Mục 8 Blueprint.
+  - Vá sạch **3 `[High]`**:
+    1. `src/lib/middleware-snippets.ts`: ASP.NET Core chuyển sang `ConcurrentQueue` an toàn luồng (cap 200), bọc `try/finally` reset `AsyncLocal` + bắt status `500` + snapshot mảng trước `Task.Run`; đồng bộ `envHint` / chuẩn hóa `NETLENS_URL` / `try/finally` cho Next.js, FastAPI, Express (`req.baseUrl + req.path`), Spring Boot.
+    2. `src/hooks/useLiveStream.ts`: thêm `generationRef` + `activePollControllerRef` hủy poll đang bay khi `clear`/`pause`/unmount, kiểm tra `signal?.aborted` sau `res.json()`, gọi `setCollectorOnline(false)` khi `simulate()` fallback sang demo.
+    3. `src/lib/live-stream.ts`: siết `isValidLiveEvent()` kiểm tra đủ `timings`, `headers`, `sqlSpans`, `payloadBytes`, `startMs` tránh crash `SpanInspector`.
+  - Vá sạch **7 `[Medium]` & 2 `[Low]`**:
+    - `src/lib/core/explain-parser.ts`: ưu tiên nhận diện MySQL trước SQL Server trong `detectExplainDialect()` (fix `'Full Table Scan (ALL)'`), đồng bộ `MAX_EXPLAIN_DEPTH = 64` khớp `MAX_SNAPSHOT_PLAN_DEPTH`, thêm trần `MAX_PLAN_NODES = 2_000`, dùng `Object.create(null)` cho XML `attrs` & chặn nhiều thẻ gốc XML, gom `attached_subqueries` trên wrapper MySQL, bổ sung cờ tùy chọn `isEstimated` phân biệt chi phí ước lượng (`cost`) với `ms` thật trên `PlanNodeCard`/`SqlInspector`/`rules.ts`.
+    - `src/hooks/useSqlExplain.ts`: thêm `requestSeqRef` chống stale async khi `clear` hoặc chuyển mẫu nhanh.
+    - `collector/server.ts`: thêm `http://[::1]:3000` vào `DEFAULT_ALLOWED_ORIGINS` & lọc khóa prototype trong `stripForbiddenHeaders`.
+  - Phủ kín 100% checklist ca biên Blueprint Mục 8 & Spec Bước 18b (`tests/explain-parser.test.ts`, `tests/api-snapshots.test.ts`, `tests/live-stream.test.ts`, `tests/middleware-snippets.test.ts`): đổi 1 ký tự `nanoid(10)` → `404`, `POST/GET` Multi-DB snapshot & chặn depth 65 → `400`, depth/node guards, XML comment/CDATA/entity/`>` trong thuộc tính, MySQL `union_result`/`grouping_operation`/subqueries → **`102/102` tests pass**.
 
 ## Đang sửa dở
-- Bước 16, 17, 18 và 18b đã merge sạch vào `develop` (working tree sạch). Sẵn sàng sang **Bước 19 (Kiểm thử biên toàn diện & Review Subagent độc lập Phase 4)**. Chưa đụng vào `docs/references/figma-ui/`.
+- Toàn bộ Phase 1–4 đến hết **Bước 19** đã merge sạch vào `develop` (`102/102` tests pass, working tree sạch). Sẵn sàng test thực chiến toàn bộ web rồi tách **Bước 20** (20a Favicon/OG + GitHub open-source files → 20b Landing Page `/` & `/app` → 20c Desktop Release & Demo GIF/Video). Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -81,9 +92,11 @@
 - `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
 - `npm.cmd run typecheck:collector` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`98 passed (98)`: +8 test Multi-DB mới cho SQL Server `.sqlplan` XML, MySQL/MariaDB JSON và Luật 4).
+- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`102 passed (102)`: phủ kín toàn bộ checklist ca biên Blueprint Mục 8 + Multi-DB depth/node guards + malformed live-stream + snapshot 1-char tamper).
 - `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch 7/7 trang).
 
 ## Bước tiếp theo
-1. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector) + gọi subagent Reviewer độc lập soi toàn bộ Phase 4.
-2. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).
+1. Người dùng test thực chiến toàn bộ 4 luồng chính trên web (HAR/Redaction, Waterfall/AI, Multi-DB SQL Plan, Live Stream, Share `/s/[id]`).
+2. **Bước 20a:** Đổi Favicon + OpenGraph image NetLens, tạo bộ file GitHub chuẩn (`LICENSE` MIT, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md`, `README.vi.md` + CI/shields.io badges).
+3. **Bước 20b:** Dựng Landing Page phong cách Pilune tại `/` (chuyển Analyzer sang `/app`, giữ `/s/[id]`).
+4. **Bước 20c:** Đóng gói Desktop (Tauri/Electron nhúng sẵn Local Collector) phát hành lên GitHub Releases + quay GIF/Video demo + merge `main` deploy Vercel Production.

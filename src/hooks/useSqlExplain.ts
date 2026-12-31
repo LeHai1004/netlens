@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { SqlAnalysisState } from '@/components/sql-tree/SqlTreeView';
 import { MAX_EXPLAIN_BYTES, parseExplain } from '@/lib/core/explain-parser';
@@ -32,27 +32,49 @@ export function useSqlExplain() {
     useState<SqlExplainDialect | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
 
-  const analyzeText = useCallback((rawText: string, sourceName: string) => {
-    setSampleError(null);
-    const parsed = parseExplain(rawText);
-    if (!parsed.ok) {
-      setAnalysis(null);
-      setError(parsed.error);
-      return;
-    }
+  const requestSeqRef = useRef(0);
 
-    const findings = runRules([], parsed.data);
-    setError(null);
-    setAnalysis({
-      plan: parsed.data,
-      findings,
-      sourceName,
-    });
-  }, []);
+  const applyParsedText = useCallback(
+    (rawText: string, sourceName: string, reqSeq: number) => {
+      if (requestSeqRef.current !== reqSeq) {
+        return;
+      }
+      setSampleError(null);
+      const parsed = parseExplain(rawText);
+      if (!parsed.ok) {
+        setAnalysis(null);
+        setError(parsed.error);
+        return;
+      }
+
+      const findings = runRules([], parsed.data);
+      setError(null);
+      setAnalysis({
+        plan: parsed.data,
+        findings,
+        sourceName,
+      });
+    },
+    []
+  );
+
+  const analyzeText = useCallback(
+    (rawText: string, sourceName: string) => {
+      requestSeqRef.current += 1;
+      const reqSeq = requestSeqRef.current;
+      setLoadingDialect(null);
+      applyParsedText(rawText, sourceName, reqSeq);
+    },
+    [applyParsedText]
+  );
 
   const analyzeFile = useCallback(
     async (file: File) => {
+      requestSeqRef.current += 1;
+      const reqSeq = requestSeqRef.current;
       setSampleError(null);
+      setLoadingDialect(null);
+
       if (file.size > MAX_EXPLAIN_BYTES) {
         setAnalysis(null);
         setError({
@@ -64,8 +86,9 @@ export function useSqlExplain() {
 
       try {
         const rawText = await file.text();
-        analyzeText(rawText, file.name);
+        applyParsedText(rawText, file.name, reqSeq);
       } catch {
+        if (requestSeqRef.current !== reqSeq) return;
         setAnalysis(null);
         setError({
           code: 'INVALID_SCHEMA',
@@ -73,11 +96,13 @@ export function useSqlExplain() {
         });
       }
     },
-    [analyzeText]
+    [applyParsedText]
   );
 
   const loadSample = useCallback(
     async (dialect: SqlExplainDialect, failureMessage: string) => {
+      requestSeqRef.current += 1;
+      const reqSeq = requestSeqRef.current;
       setSampleError(null);
       setError(null);
       setLoadingDialect(dialect);
@@ -88,20 +113,26 @@ export function useSqlExplain() {
           throw new Error(`Failed to fetch ${target.fileName}`);
         }
         const rawText = await res.text();
-        analyzeText(rawText, target.fileName);
+        applyParsedText(rawText, target.fileName, reqSeq);
       } catch {
-        setSampleError(failureMessage);
+        if (requestSeqRef.current === reqSeq) {
+          setSampleError(failureMessage);
+        }
       } finally {
-        setLoadingDialect(null);
+        if (requestSeqRef.current === reqSeq) {
+          setLoadingDialect(null);
+        }
       }
     },
-    [analyzeText]
+    [applyParsedText]
   );
 
   const clear = useCallback(() => {
+    requestSeqRef.current += 1;
     setAnalysis(null);
     setError(null);
     setSampleError(null);
+    setLoadingDialect(null);
   }, []);
 
   return {

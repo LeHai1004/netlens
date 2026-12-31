@@ -354,4 +354,103 @@ describe('/api/snapshots & /api/snapshots/[id]', () => {
     expect(okBodyDelete.status).toBe(200);
     expect(store.has(created2.id)).toBe(false);
   });
+
+  it('GET returns 404 when a single character of a valid 10-char nanoid is altered', async () => {
+    const createRes = await POST(makePostRequest(buildValidHarSnapshotBody()));
+    const created = await createRes.json();
+    const firstChar = created.id[0];
+    const alteredId = `${firstChar === 'a' ? 'b' : 'a'}${created.id.slice(1)}`;
+    currentLookupId = alteredId;
+
+    const getRes = await GET(
+      new Request(`http://localhost:3000/api/snapshots/${alteredId}`),
+      { params: Promise.resolve({ id: alteredId }) }
+    );
+    expect(getRes.status).toBe(404);
+    expect(dbSelectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('POST / GET preserves Multi-DB explain dialect and rejects plans exceeding 64 levels', async () => {
+    const explainRes = await POST(
+      makePostRequest({
+        kind: 'explain',
+        title: 'sqlserver-slow-plan.sqlplan',
+        summaryStats: {
+          totalDurationMs: 842,
+          requestCount: 1,
+          flaggedCount: 1,
+          redactedCount: 0,
+        },
+        payload: {
+          kind: 'explain',
+          plan: {
+            id: 'plan-1',
+            nodeType: 'Hash Match',
+            dialect: 'sqlserver',
+            isEstimated: false,
+            actualTimeMs: 842,
+            estRows: 140,
+            actualRows: 2480,
+            bufferHits: 4340,
+            diskReads: 645,
+            children: [],
+          },
+        },
+      })
+    );
+    expect(explainRes.status).toBe(201);
+    const created = await explainRes.json();
+    currentLookupId = created.id;
+
+    const fetchedRes = await GET(
+      new Request(`http://localhost:3000/api/snapshots/${created.id}`),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+    const fetched = await fetchedRes.json();
+    expect(fetchedRes.status).toBe(200);
+    expect(fetched.payload.plan.dialect).toBe('sqlserver');
+
+    // 65-level plan exceeds MAX_SNAPSHOT_PLAN_DEPTH (64)
+    let deepPlan: Record<string, unknown> = {
+      id: 'p-65',
+      nodeType: 'Seq Scan',
+      actualTimeMs: 1,
+      estRows: 1,
+      actualRows: 1,
+      bufferHits: 0,
+      diskReads: 0,
+      children: [],
+    };
+    for (let i = 64; i >= 1; i -= 1) {
+      deepPlan = {
+        id: `p-${i}`,
+        nodeType: 'Hash',
+        actualTimeMs: 1,
+        estRows: 1,
+        actualRows: 1,
+        bufferHits: 0,
+        diskReads: 0,
+        children: [deepPlan],
+      };
+    }
+
+    const tooDeepRes = await POST(
+      makePostRequest({
+        kind: 'explain',
+        title: 'too-deep.json',
+        summaryStats: {
+          totalDurationMs: 1,
+          requestCount: 1,
+          flaggedCount: 0,
+          redactedCount: 0,
+        },
+        payload: {
+          kind: 'explain',
+          plan: deepPlan,
+        },
+      })
+    );
+    expect(tooDeepRes.status).toBe(400);
+    expect((await tooDeepRes.json()).error.code).toBe('VALIDATION_ERROR');
+  });
 });

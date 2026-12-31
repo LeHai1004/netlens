@@ -7,6 +7,7 @@ import type {
 
 export const MAX_EXPLAIN_BYTES = 5 * 1024 * 1024;
 export const MAX_EXPLAIN_DEPTH = 64;
+export const MAX_PLAN_NODES = 2_000;
 export const MAX_XML_DEPTH = 128;
 export const MAX_XML_NODES = 10_000;
 
@@ -51,11 +52,22 @@ function stripBom(raw: string): string {
   return raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
 }
 
-function createIdGenerator(): () => string {
+type NextIdFn = () => AsyncResult<string, ParseError>;
+
+function createIdGenerator(): NextIdFn {
   let counter = 0;
   return () => {
     counter += 1;
-    return `plan-${counter}`;
+    if (counter > MAX_PLAN_NODES) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_SCHEMA',
+          message: `EXPLAIN plan exceeds maximum node limit (${MAX_PLAN_NODES}).`,
+        },
+      };
+    }
+    return { ok: true, data: `plan-${counter}` };
   };
 }
 
@@ -65,7 +77,7 @@ function createIdGenerator(): () => string {
 
 function buildPostgresPlanNode(
   rawNode: Record<string, unknown>,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode, ParseError> {
   if (depth > MAX_EXPLAIN_DEPTH) {
@@ -76,6 +88,11 @@ function buildPostgresPlanNode(
         message: `EXPLAIN plan exceeds maximum nesting depth (${MAX_EXPLAIN_DEPTH}).`,
       },
     };
+  }
+
+  const idRes = nextId();
+  if (!idRes.ok) {
+    return idRes;
   }
 
   const nodeType = rawNode['Node Type'];
@@ -135,7 +152,7 @@ function buildPostgresPlanNode(
   return {
     ok: true,
     data: {
-      id: nextId(),
+      id: idRes.data,
       nodeType: nodeType.trim(),
       relation,
       dialect: 'postgresql',
@@ -288,7 +305,7 @@ function parseXmlDocument(xml: string): AsyncResult<XmlElement, ParseError> {
       return fail('Malformed XML: empty tag name.');
     }
 
-    const attrs: Record<string, string> = {};
+    const attrs = Object.create(null) as Record<string, string>;
     let selfClosing = false;
 
     while (pos < len) {
@@ -366,6 +383,8 @@ function parseXmlDocument(xml: string): AsyncResult<XmlElement, ParseError> {
       stack[stack.length - 1].children.push(element);
     } else if (!root) {
       root = element;
+    } else {
+      return fail('Malformed XML: multiple root elements found.');
     }
 
     if (!selfClosing) {
@@ -410,7 +429,7 @@ function findTopLevelRelOps(element: XmlElement): XmlElement[] {
 
 function buildSqlServerPlanNode(
   relOp: XmlElement,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode, ParseError> {
   if (depth > MAX_EXPLAIN_DEPTH) {
@@ -421,6 +440,11 @@ function buildSqlServerPlanNode(
         message: `SQL Server execution plan exceeds maximum nesting depth (${MAX_EXPLAIN_DEPTH}).`,
       },
     };
+  }
+
+  const idRes = nextId();
+  if (!idRes.ok) {
+    return idRes;
   }
 
   const physicalOp = relOp.attrs['PhysicalOp']?.trim();
@@ -521,10 +545,11 @@ function buildSqlServerPlanNode(
   return {
     ok: true,
     data: {
-      id: nextId(),
+      id: idRes.data,
       nodeType,
       relation,
       dialect: 'sqlserver',
+      isEstimated: hasRuntime ? undefined : true,
       actualTimeMs,
       estRows,
       actualRows,
@@ -569,7 +594,7 @@ function parseSqlServerXml(rawXml: string): AsyncResult<PlanNode, ParseError> {
     }
   }
 
-  return buildSqlServerPlanNode(primaryRelOp, createIdGenerator(), 0);
+  return buildSqlServerPlanNode(primaryRelOp, createIdGenerator(), 1);
 }
 
 // ============================================================================
@@ -606,7 +631,7 @@ function getMysqlCostInfo(
 
 function collectAttachedSubqueries(
   node: Record<string, unknown>,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode[], ParseError> {
   const subNodes: PlanNode[] = [];
@@ -642,7 +667,7 @@ function collectAttachedSubqueries(
 
 function buildMysqlTableNode(
   table: Record<string, unknown>,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode, ParseError> {
   if (depth > MAX_EXPLAIN_DEPTH) {
@@ -653,6 +678,11 @@ function buildMysqlTableNode(
         message: `MySQL EXPLAIN plan exceeds maximum nesting depth (${MAX_EXPLAIN_DEPTH}).`,
       },
     };
+  }
+
+  const idRes = nextId();
+  if (!idRes.ok) {
+    return idRes;
   }
 
   const rawName = table['table_name'];
@@ -710,13 +740,16 @@ function buildMysqlTableNode(
   const subRes = collectAttachedSubqueries(table, nextId, depth);
   if (!subRes.ok) return subRes;
 
+  const isEstimated = !hasNumericValue(table['r_total_time_ms']);
+
   return {
     ok: true,
     data: {
-      id: nextId(),
+      id: idRes.data,
       nodeType,
       relation,
       dialect: 'mysql',
+      isEstimated: isEstimated ? true : undefined,
       actualTimeMs,
       estRows,
       actualRows,
@@ -730,7 +763,7 @@ function buildMysqlTableNode(
 
 function buildMysqlContainer(
   container: Record<string, unknown>,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode, ParseError> {
   if (depth > MAX_EXPLAIN_DEPTH) {
@@ -747,28 +780,36 @@ function buildMysqlContainer(
     wrapperObj: Record<string, unknown>,
     wrapperName: string
   ): AsyncResult<PlanNode, ParseError> => {
+    const idRes = nextId();
+    if (!idRes.ok) return idRes;
+
     const childRes = buildMysqlContainer(wrapperObj, nextId, depth + 1);
     if (!childRes.ok) return childRes;
+
+    const subRes = collectAttachedSubqueries(wrapperObj, nextId, depth);
+    if (!subRes.ok) return subRes;
 
     const child = childRes.data;
     const costInfo = getMysqlCostInfo(wrapperObj);
     const extraSortCost = costInfo ? toNonNegativeNumber(costInfo['sort_cost']) : 0;
-    const actualTimeMs = hasNumericValue(wrapperObj['r_total_time_ms'])
+    const hasRuntime = hasNumericValue(wrapperObj['r_total_time_ms']);
+    const actualTimeMs = hasRuntime
       ? toNonNegativeNumber(wrapperObj['r_total_time_ms'])
       : Math.round((child.actualTimeMs + extraSortCost) * 100) / 100;
 
     return {
       ok: true,
       data: {
-        id: nextId(),
+        id: idRes.data,
         nodeType: wrapperName,
         dialect: 'mysql',
+        isEstimated: !hasRuntime && child.isEstimated ? true : undefined,
         actualTimeMs,
         estRows: child.estRows,
         actualRows: child.actualRows,
         bufferHits: 0,
         diskReads: 0,
-        children: [child],
+        children: [child, ...subRes.data],
       },
     };
   };
@@ -815,6 +856,9 @@ function buildMysqlContainer(
       };
     }
 
+    const idRes = nextId();
+    if (!idRes.ok) return idRes;
+
     const totalTime =
       Math.round(
         children.reduce((sum, c) => sum + c.actualTimeMs, 0) * 100
@@ -823,9 +867,10 @@ function buildMysqlContainer(
     return {
       ok: true,
       data: {
-        id: nextId(),
+        id: idRes.data,
         nodeType: 'Union',
         dialect: 'mysql',
+        isEstimated: children.every((c) => c.isEstimated) ? true : undefined,
         actualTimeMs: totalTime,
         estRows: children.reduce((sum, c) => sum + c.estRows, 0),
         actualRows: children.reduce((sum, c) => sum + c.actualRows, 0),
@@ -867,6 +912,9 @@ function buildMysqlContainer(
       return { ok: true, data: children[0] };
     }
 
+    const idRes = nextId();
+    if (!idRes.ok) return idRes;
+
     const totalTime =
       Math.round(
         children.reduce((sum, c) => sum + c.actualTimeMs, 0) * 100
@@ -876,9 +924,10 @@ function buildMysqlContainer(
     return {
       ok: true,
       data: {
-        id: nextId(),
+        id: idRes.data,
         nodeType: 'Nested Loop',
         dialect: 'mysql',
+        isEstimated: children.every((c) => c.isEstimated) ? true : undefined,
         actualTimeMs: totalTime,
         estRows: outer.estRows,
         actualRows: outer.actualRows,
@@ -905,7 +954,7 @@ function buildMysqlContainer(
 
 function buildMysqlQueryBlock(
   block: Record<string, unknown>,
-  nextId: () => string,
+  nextId: NextIdFn,
   depth: number
 ): AsyncResult<PlanNode, ParseError> {
   const innerRes = buildMysqlContainer(block, nextId, depth);
@@ -917,7 +966,8 @@ function buildMysqlQueryBlock(
 
   const costInfo = getMysqlCostInfo(block);
   const queryCost = costInfo ? toNonNegativeNumber(costInfo['query_cost']) : 0;
-  const blockTime = hasNumericValue(block['r_total_time_ms'])
+  const hasRuntime = hasNumericValue(block['r_total_time_ms']);
+  const blockTime = hasRuntime
     ? toNonNegativeNumber(block['r_total_time_ms'])
     : Math.max(root.actualTimeMs, queryCost);
 
@@ -925,6 +975,7 @@ function buildMysqlQueryBlock(
     ok: true,
     data: {
       ...root,
+      isEstimated: hasRuntime ? undefined : root.isEstimated,
       actualTimeMs: Math.round(blockTime * 100) / 100,
       children:
         subRes.data.length > 0
@@ -946,19 +997,21 @@ export function detectExplainDialect(
   }
   const lower = plan.nodeType.toLowerCase();
   if (
+    lower.includes('(all)') ||
+    lower.includes('(index)') ||
+    lower.includes('filesort') ||
+    lower.includes('index lookup (') ||
+    lower.includes('index range scan (')
+  ) {
+    return 'mysql';
+  }
+  if (
     lower.includes('clustered index') ||
-    lower.includes('table scan') ||
+    lower === 'table scan' ||
     lower.includes('hash match') ||
     lower.includes('nested loops')
   ) {
     return 'sqlserver';
-  }
-  if (
-    lower.includes('(all)') ||
-    lower.includes('filesort') ||
-    lower.includes('index lookup (')
-  ) {
-    return 'mysql';
   }
   return 'postgresql';
 }
@@ -1023,7 +1076,7 @@ export function parseExplain(
 
   // Auto-detect MySQL / MariaDB EXPLAIN FORMAT=JSON
   if (isRecord(parsed) && isRecord(parsed['query_block'])) {
-    return buildMysqlQueryBlock(parsed['query_block'], createIdGenerator(), 0);
+    return buildMysqlQueryBlock(parsed['query_block'], createIdGenerator(), 1);
   }
 
   // PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
@@ -1039,5 +1092,5 @@ export function parseExplain(
     };
   }
 
-  return buildPostgresPlanNode(rootEnvelope['Plan'], createIdGenerator(), 0);
+  return buildPostgresPlanNode(rootEnvelope['Plan'], createIdGenerator(), 1);
 }

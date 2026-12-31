@@ -69,14 +69,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isValidSqlSpan(value: unknown): value is SqlSpan {
+  return (
+    isRecord(value) &&
+    typeof value.template === 'string' &&
+    isFiniteNumber(value.durationMs) &&
+    isFiniteNumber(value.count)
+  );
+}
+
 function isValidLiveEvent(value: unknown): value is LiveStreamEvent {
   if (!isRecord(value)) return false;
   if (
-    typeof value.seq !== 'number' ||
+    !isFiniteNumber(value.seq) ||
     typeof value.id !== 'string' ||
     typeof value.receivedAt !== 'string' ||
-    typeof value.sqlCount !== 'number' ||
-    typeof value.redactedCount !== 'number' ||
+    !isFiniteNumber(value.sqlCount) ||
+    !isFiniteNumber(value.redactedCount) ||
     typeof value.hasNPlusOne !== 'boolean' ||
     !Array.isArray(value.findings) ||
     !isRecord(value.span)
@@ -85,13 +98,32 @@ function isValidLiveEvent(value: unknown): value is LiveStreamEvent {
   }
 
   const span = value.span;
-  return (
-    typeof span.id === 'string' &&
-    typeof span.method === 'string' &&
-    typeof span.route === 'string' &&
-    typeof span.status === 'number' &&
-    typeof span.durationMs === 'number'
-  );
+  if (
+    typeof span.id !== 'string' ||
+    typeof span.method !== 'string' ||
+    typeof span.route !== 'string' ||
+    !isFiniteNumber(span.status) ||
+    !isFiniteNumber(span.startMs) ||
+    !isFiniteNumber(span.durationMs) ||
+    !isFiniteNumber(span.payloadBytes) ||
+    !isRecord(span.timings) ||
+    !isRecord(span.headers) ||
+    !Array.isArray(span.sqlSpans)
+  ) {
+    return false;
+  }
+
+  const timings = span.timings;
+  if (
+    !isFiniteNumber(timings.dnsMs) ||
+    !isFiniteNumber(timings.connectMs) ||
+    !isFiniteNumber(timings.ttfbMs) ||
+    !isFiniteNumber(timings.downloadMs)
+  ) {
+    return false;
+  }
+
+  return span.sqlSpans.every(isValidSqlSpan);
 }
 
 export function parseCollectorEventsPayload(

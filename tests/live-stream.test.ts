@@ -38,6 +38,36 @@ describe('live-stream helpers', () => {
     expect(parsed).not.toBeNull();
     expect(parsed?.events).toHaveLength(3);
     expect(parsed?.maxBuffer).toBe(200);
+
+    // Malformed events missing timings/headers/sqlSpans must be filtered out safely
+    const partial = parseCollectorEventsPayload({
+      events: [
+        demo[0],
+        {
+          seq: 99,
+          id: 'broken-1',
+          receivedAt: '2026-12-31T08:00:00.000Z',
+          sqlCount: 0,
+          redactedCount: 0,
+          hasNPlusOne: false,
+          findings: [],
+          span: {
+            id: 'broken-1',
+            method: 'GET',
+            route: '/broken',
+            status: 200,
+            durationMs: 12,
+          },
+        },
+      ],
+      count: 2,
+      totalBuffered: 2,
+      latestSeq: 99,
+      maxBuffer: 200,
+      updatedAt: '2026-12-31T08:00:00.000Z',
+    });
+    expect(partial?.events).toHaveLength(1);
+    expect(partial?.events[0].id).toBe(demo[0].id);
   });
 
   it('runs real redaction and deterministic rule engine on simulated demo events', () => {

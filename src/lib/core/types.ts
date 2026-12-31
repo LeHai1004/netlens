@@ -39,6 +39,7 @@ export interface PlanNode {
   nodeType: string;
   relation?: string;
   dialect?: SqlExplainDialect;
+  isEstimated?: boolean;
   actualTimeMs: number;
   estRows: number;
   actualRows: number;

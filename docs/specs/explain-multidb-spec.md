@@ -14,7 +14,7 @@ Mở rộng Tab 3 (`SQL EXPLAIN Tree`) từ chỉ đọc PostgreSQL JSON sang t�
 - Cập nhật `planNodeSchema` trong `src/lib/validation.ts` chấp nhận `dialect` tùy chọn.
 
 ## 3. Quy tắc Parse & Auto-Detect (`src/lib/core/explain-parser.ts`)
-- Giới hạn an toàn chung: `MAX_EXPLAIN_BYTES = 5 * 1024 * 1024` (5 MB), `MAX_EXPLAIN_DEPTH = 64`, `MAX_XML_NODES = 10_000` (chống XML lồng sâu / phình bộ nhớ).
+- Giới hạn an toàn chung: `MAX_EXPLAIN_BYTES = 5 * 1024 * 1024` (5 MB), `MAX_EXPLAIN_DEPTH = 64`, `MAX_PLAN_NODES = 2_000`, `MAX_XML_NODES = 10_000` (chống XML/JSON lồng sâu hoặc phình DOM).
 - Tự động loại bỏ UTF-8 BOM (`\uFEFF`) đầu chuỗi trước khi nhận diện:
   1. **SQL Server XML (`dialect: 'sqlserver'`)**: chuỗi sau trim bắt đầu bằng `<`.
      - Dùng bộ XML parser Pure TS nội bộ (hỗ trợ `<?xml ...?>`, `<!-- ... -->`, `<![CDATA[...]]>`, namespace, thẻ tự đóng `/>`, thuộc tính `"` và `'`, giải mã entity cơ bản `&quot; &apos; &lt; &gt; &amp;`).
@@ -34,7 +34,7 @@ Mở rộng Tab 3 (`SQL EXPLAIN Tree`) từ chỉ đọc PostgreSQL JSON sang t�
        - `access_type` dạng `ref`/`eq_ref`/`const`/`system`/`ref_or_null`/`unique_subquery`/`index_subquery` → `Index Lookup (<access_type>)`.
        - `relation`: `table_name`.
        - `estRows`: `rows_examined_per_scan ?? rows ?? 0`.
-       - `actualRows`: ưu tiên `r_rows` (MariaDB ANALYZE), fallback `rows_produced_per_join`, fallback `Math.round(estRows * (filtered / 100))`.
+       - `actualRows`: ưu tiên `r_rows` (MariaDB ANALYZE); nếu là MySQL `EXPLAIN` ước lượng (không có `r_rows`) thì đặt bằng `estRows = Math.round(rowsExamined * filtered / 100)` kèm `isEstimated: true` để tránh báo giả `ROW_EST_MISMATCH` ở bảng `eq_ref`.
        - `rowsRemoved`: nếu `estRows > actualRows` tính `Math.round(estRows - actualRows)` (hoặc theo `r_filtered` nếu có).
        - `actualTimeMs`: ưu tiên `r_total_time_ms` (MariaDB ANALYZE), fallback tổng `read_cost + eval_cost` / `prefix_cost` / `query_cost` (hỗ trợ cả chuỗi số như `"12840.50"` của MySQL 8).
        - `children`: đệ quy `nested_loop`, `materialized_from_subquery.query_block`, `attached_subqueries[].query_block`.

@@ -55,8 +55,11 @@ export function useLiveStream(enabled: boolean) {
 
   const demoSeqRef = useRef(3);
   const simIndexRef = useRef(0);
+  const generationRef = useRef(0);
+  const activePollControllerRef = useRef<AbortController | null>(null);
 
   const pollOnce = useCallback(async (signal?: AbortSignal) => {
+    const reqGen = generationRef.current;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(
       () => controller.abort(),
@@ -77,12 +80,20 @@ export function useLiveStream(enabled: boolean) {
         }
       );
 
+      if (signal?.aborted || generationRef.current !== reqGen) {
+        return false;
+      }
+
       if (!res.ok) {
         setCollectorOnline(false);
         return false;
       }
 
       const raw: unknown = await res.json();
+      if (signal?.aborted || generationRef.current !== reqGen) {
+        return false;
+      }
+
       const parsed = parseCollectorEventsPayload(raw);
       if (!parsed) {
         setCollectorOnline(false);
@@ -95,7 +106,7 @@ export function useLiveStream(enabled: boolean) {
       setLastUpdatedAt(parsed.updatedAt);
       return true;
     } catch {
-      if (!signal?.aborted) {
+      if (!signal?.aborted && generationRef.current === reqGen) {
         setCollectorOnline(false);
       }
       return false;
@@ -106,21 +117,28 @@ export function useLiveStream(enabled: boolean) {
   }, []);
 
   useEffect(() => {
+    generationRef.current += 1;
+
     if (!enabled || !isLocalEnvironment || paused) {
+      activePollControllerRef.current?.abort();
+      activePollControllerRef.current = null;
       return;
     }
 
     let active = true;
     let inFlight = false;
-    let activeController: AbortController | null = null;
 
     const runPoll = async () => {
       if (!active || inFlight) return;
       inFlight = true;
-      activeController = new AbortController();
+      const controller = new AbortController();
+      activePollControllerRef.current = controller;
       try {
-        await pollOnce(activeController.signal);
+        await pollOnce(controller.signal);
       } finally {
+        if (activePollControllerRef.current === controller) {
+          activePollControllerRef.current = null;
+        }
         inFlight = false;
       }
     };
@@ -132,7 +150,9 @@ export function useLiveStream(enabled: boolean) {
 
     return () => {
       active = false;
-      activeController?.abort();
+      generationRef.current += 1;
+      activePollControllerRef.current?.abort();
+      activePollControllerRef.current = null;
       window.clearInterval(intervalId);
     };
   }, [enabled, isLocalEnvironment, paused, pollOnce]);
@@ -142,6 +162,16 @@ export function useLiveStream(enabled: boolean) {
     setSimulating(true);
     const payload = buildSimulatedPayload(simIndexRef.current);
     simIndexRef.current += 1;
+
+    const appendDemoEvent = () => {
+      demoSeqRef.current += 1;
+      const nextSeq = demoSeqRef.current;
+      setDemoEvents((prev) => {
+        const nextEvent = createLocalDemoEvent(payload, nextSeq, prev);
+        return [nextEvent, ...prev].slice(0, COLLECTOR_MAX_BUFFER);
+      });
+      setLastUpdatedAt(new Date().toISOString());
+    };
 
     try {
       if (isLocalEnvironment && collectorOnline) {
@@ -154,32 +184,30 @@ export function useLiveStream(enabled: boolean) {
           referrerPolicy: 'no-referrer',
         });
         if (res.ok) {
-          await pollOnce();
+          const controller = new AbortController();
+          activePollControllerRef.current = controller;
+          await pollOnce(controller.signal);
           return;
         }
+        setCollectorOnline(false);
       }
 
-      demoSeqRef.current += 1;
-      const nextSeq = demoSeqRef.current;
-      setDemoEvents((prev) => {
-        const nextEvent = createLocalDemoEvent(payload, nextSeq, prev);
-        return [nextEvent, ...prev].slice(0, COLLECTOR_MAX_BUFFER);
-      });
-      setLastUpdatedAt(new Date().toISOString());
+      appendDemoEvent();
     } catch {
-      demoSeqRef.current += 1;
-      const nextSeq = demoSeqRef.current;
-      setDemoEvents((prev) => {
-        const nextEvent = createLocalDemoEvent(payload, nextSeq, prev);
-        return [nextEvent, ...prev].slice(0, COLLECTOR_MAX_BUFFER);
-      });
-      setLastUpdatedAt(new Date().toISOString());
+      if (isLocalEnvironment) {
+        setCollectorOnline(false);
+      }
+      appendDemoEvent();
     } finally {
       setSimulating(false);
     }
   }, [collectorOnline, isLocalEnvironment, paused, pollOnce, simulating]);
 
   const clear = useCallback(async () => {
+    generationRef.current += 1;
+    activePollControllerRef.current?.abort();
+    activePollControllerRef.current = null;
+
     if (isLocalEnvironment && collectorOnline) {
       try {
         await fetch(`${COLLECTOR_BASE_URL}/api/events`, {

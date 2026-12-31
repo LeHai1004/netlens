@@ -236,12 +236,16 @@ function detectExplainBottlenecks(plan: PlanNode): Finding[] {
       rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved
     ) {
       const sharePct = Math.round((node.actualTimeMs / rootTimeMs) * 100);
+      const isEstimated = Boolean(node.isEstimated || plan.isEstimated);
+      const timingPhrase = isEstimated
+        ? `estimated cost ${Math.round(node.actualTimeMs)} (${sharePct}% of total)`
+        : `${Math.round(node.actualTimeMs)}ms (${sharePct}% of total)`;
       findings.push({
         id: `seq-scan-${node.id}`,
         ruleId: 'SEQ_SCAN_HEAVY',
         severity: 'critical',
         target,
-        summary: `Full table scan (${node.nodeType}) took ${Math.round(node.actualTimeMs)}ms (${sharePct}% of total) and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
+        summary: `Full table scan (${node.nodeType}) took ${timingPhrase} and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
         metrics: {
           actualTimeMs: Math.round(node.actualTimeMs),
           totalTimeMs: Math.round(rootTimeMs),

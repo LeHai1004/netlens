@@ -82,6 +82,7 @@ const planNodeSchema: z.ZodType<PlanNode> = z.lazy(() =>
     nodeType: z.string().trim().min(1).max(128),
     relation: z.string().max(256).optional(),
     dialect: z.enum(['postgresql', 'sqlserver', 'mysql']).optional(),
+    isEstimated: z.boolean().optional(),
     actualTimeMs: z.number().finite().min(0),
     estRows: z.number().finite().min(0),
     actualRows: z.number().finite().min(0),
