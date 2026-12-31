@@ -53,8 +53,12 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
       </p>
 
       <p className="mt-2 font-mono text-[11px] text-muted">
-        actual:{' '}
-        <span className="text-zinc-100">{plan.actualTimeMs.toFixed(1)}ms</span>{' '}
+        {plan.isEstimated ? 'cost: ' : 'actual: '}
+        <span className="text-zinc-100">
+          {plan.isEstimated
+            ? plan.actualTimeMs.toFixed(1)
+            : `${plan.actualTimeMs.toFixed(1)}ms`}
+        </span>{' '}
         · {Math.round(plan.actualRows).toLocaleString('en-US')} rows
       </p>
 

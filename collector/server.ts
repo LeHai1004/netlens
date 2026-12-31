@@ -24,6 +24,7 @@ export const MAX_TIMESTAMP_MS = 4_102_444_800_000; // 2100-01-01T00:00:00.000Z
 export const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
+  'http://[::1]:3000',
 ] as const;
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -222,7 +223,12 @@ function stripForbiddenHeaders(headers?: Record<string, string>): {
 
   for (const [key, value] of Object.entries(headers)) {
     const normalized = key.trim().toLowerCase();
-    if (!normalized) {
+    if (
+      !normalized ||
+      normalized === '__proto__' ||
+      normalized === 'constructor' ||
+      normalized === 'prototype'
+    ) {
       continue;
     }
     if (FORBIDDEN_HEADER_NAMES.has(normalized)) {

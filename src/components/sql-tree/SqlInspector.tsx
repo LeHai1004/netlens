@@ -53,7 +53,9 @@ export function SqlInspector({
           <div className="rounded-lg border border-line bg-canvas p-3">
             <p className="text-muted">{dict.sqlTree.inspector.actualTime}</p>
             <p className="mt-1 font-mono text-sm font-semibold text-zinc-100">
-              {node.actualTimeMs.toFixed(1)}ms
+              {node.isEstimated
+                ? node.actualTimeMs.toFixed(2)
+                : `${node.actualTimeMs.toFixed(1)}ms`}
             </p>
           </div>
           <div className="rounded-lg border border-line bg-canvas p-3">
