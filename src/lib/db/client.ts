@@ -23,20 +23,21 @@ export function getDb(): NetLensDb {
     throw new Error('DATABASE_URL is not configured.');
   }
 
-  // `prepare: false` keeps compatibility with serverless connection poolers (Neon/Supabase/PgBouncer)
+  // `prepare: false` keeps compatibility with serverless connection poolers (Neon/Supabase/PgBouncer).
+  // Cache singleton on globalThis in both dev (HMR) and production (warm serverless instances)
+  // so repeated requests do not leak PostgreSQL connection pools.
+  const maxConnections = process.env.NODE_ENV === 'production' ? 3 : 5;
   const sql =
     globalForDb.netlensSql ??
     postgres(connectionString, {
       prepare: false,
-      max: 5,
+      max: maxConnections,
     });
 
   const db = drizzle(sql, { schema });
 
-  if (process.env.NODE_ENV !== 'production') {
-    globalForDb.netlensSql = sql;
-    globalForDb.netlensDb = db;
-  }
+  globalForDb.netlensSql = sql;
+  globalForDb.netlensDb = db;
 
   return db;
 }

@@ -249,11 +249,37 @@ describe('/api/snapshots & /api/snapshots/[id]', () => {
     const fetched = await getRes.json();
 
     expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('x-ratelimit-limit')).toBe('60');
     expect(fetched.id).toBe(created.id);
     expect(fetched.title).toBe('slow-ecommerce.har');
     expect(fetched.payload.kind).toBe('har');
     expect('deleteTokenHash' in fetched).toBe(false);
     expect('deleteToken' in fetched).toBe(false);
+  });
+
+  it('GET returns 429 after 60 reads per minute from the same IP', async () => {
+    const createRes = await POST(makePostRequest(buildValidHarSnapshotBody()));
+    const created = await createRes.json();
+    currentLookupId = created.id;
+
+    for (let i = 0; i < 60; i += 1) {
+      const res = await GET(
+        new Request(`http://localhost:3000/api/snapshots/${created.id}`, {
+          headers: { 'x-forwarded-for': '198.51.100.99' },
+        }),
+        { params: Promise.resolve({ id: created.id }) }
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blocked = await GET(
+      new Request(`http://localhost:3000/api/snapshots/${created.id}`, {
+        headers: { 'x-forwarded-for': '198.51.100.99' },
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('retry-after')).toBeTruthy();
   });
 
   it('GET returns 404 for expired snapshots', async () => {
