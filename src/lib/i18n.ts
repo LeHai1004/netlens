@@ -268,6 +268,15 @@ export interface Dictionary {
       ok: string;
     };
     redactedHint: (count: number) => string;
+    quickConnect: {
+      title: string;
+      subtitle: string;
+      securityNote: string;
+      fileLabel: string;
+      envLabel: string;
+      sqlLabel: string;
+      copySnippet: string;
+    };
   };
   errors: Record<ParseError['code'], string>;
 }
@@ -579,6 +588,16 @@ const en: Dictionary = {
       ok: 'Healthy',
     },
     redactedHint: (count) => `${count} secret${count === 1 ? '' : 's'} redacted`,
+    quickConnect: {
+      title: 'Quick Connect Middleware (6 Stacks)',
+      subtitle: 'Copy dev-only middleware to stream live API & SQL logs into Collector',
+      securityNote:
+        'Dev-only guard • Never sends Authorization or Cookie headers • Non-blocking <= 500ms timeout',
+      fileLabel: 'Target file',
+      envLabel: 'Enable flag',
+      sqlLabel: 'SQL support',
+      copySnippet: 'Copy snippet',
+    },
   },
   errors: {
     EMPTY_INPUT: 'The file is empty or contains no network entries.',
@@ -894,6 +913,16 @@ const vi: Dictionary = {
       ok: 'Ổn',
     },
     redactedHint: (count) => `Đã che ${count} bí mật`,
+    quickConnect: {
+      title: 'Kết nối nhanh Middleware (6 nền tảng)',
+      subtitle: 'Copy middleware chạy ở môi trường dev để đẩy API & câu SQL thật vào Collector',
+      securityNote:
+        'Chỉ chạy ở DEV • Tuyệt đối không gửi Authorization/Cookie • Gửi nền timeout <= 500ms',
+      fileLabel: 'File gắn code',
+      envLabel: 'Biến bật',
+      sqlLabel: 'Hỗ trợ SQL',
+      copySnippet: 'Sao chép code',
+    },
   },
   errors: {
     EMPTY_INPUT: 'File trống hoặc không có request nào trong log.entries.',

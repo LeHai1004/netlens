@@ -45,8 +45,15 @@
   - Tạo `src/components/live/LiveStreamView.tsx` (status badge, Pause/Resume, Clear Feed, Simulate Live Request, banner hướng dẫn chạy local trên HTTPS/offline, filter `All`/`Issues`/`N+1 SQL` + search, bảng Live Request Stream), nâng cấp `SpanInspector.tsx` hiển thị thêm `Normalized SQL Spans` và nút đóng, thêm bộ chuyển chế độ `Public Analyzer | Local Live Stream` trong `Topbar.tsx`, nối vào `src/app/page.tsx`.
   - Bổ sung 4 unit tests trong `tests/live-stream.test.ts` → `87/87` tests pass; `npm.cmd run lint`, `tsc --noEmit`, `typecheck:collector` và `npm.cmd run build` đều exit 0 (đã fix mốc `DEMO_BASE_TIMESTAMP_MS` cố định tránh lỗi prerender `Date.now()` của Next.js 16 `cacheComponents`).
 
+- **Bước 18 hoàn tất (đã commit trên `feat/step-18-middleware` & merge về `develop`):**
+  - Cập nhật đặc tả Quick Connect trong `docs/specs/ui-flows.md` và bổ sung từ điển `live.quickConnect` (`EN/VI`) trong `src/lib/i18n.ts`.
+  - Tạo `src/lib/middleware-snippets.ts` (6 stack: **ASP.NET Core + EF Core `DbCommandInterceptor`**, **Next.js App Router**, **Express**, **FastAPI**, **Flask**, **Spring Boot** — tất cả có dev-guard, non-blocking timeout `<= 500ms`, cấm đọc/gửi `Authorization` & `Cookie`).
+  - Tạo `src/components/live/QuickConnectPanel.tsx` (panel thu gọn/mở rộng có 6 tab ngôn ngữ, nhãn file/env/SQL support, nút Copy) và gắn vào `LiveStreamView.tsx` + `src/app/page.tsx`.
+  - Tạo `tests/middleware-snippets.test.ts` (3 tests kiểm tra 6 stack, endpoint, dev-guard, không rò rỉ `Authorization`/`Cookie`) → `90/90` tests pass; `lint`, `tsc`, `typecheck:collector`, `next build` đều exit 0.
+  - Đã kiểm thử thực chiến thành công với dự án backend thật `PortfolioMap.Api` (ASP.NET Core + EF Core + SQL Server): bắt trực tiếp API, T-SQL thật từ EF Core và lỗi `DUPLICATE_CALL` (`/api/auth/me` ×8/giây).
+
 ## Đang sửa dở
-- Đã merge Bước 17 về `develop`. Đang triển khai **Bước 18 (Quick Connect Middleware Dev — 6 stack)** trên nhánh `feat/step-18-middleware`. Chưa đụng vào `docs/references/figma-ui/`.
+- Bước 16, 17, 18 đã merge sạch vào `develop` (working tree sạch). Sẵn sàng sang **Bước 18b (Multi-DB SQL Plan: SQL Server `.sqlplan` XML + MySQL `EXPLAIN FORMAT=JSON`)**. Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -68,11 +75,10 @@
 - `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
 - `npm.cmd run typecheck:collector` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `13 passed (13)` (`87 passed (87)`: bổ sung `tests/live-stream.test.ts` 4 tests mới).
-- `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch `/`, `/api/analyze`, `/api/snapshots`, `/api/snapshots/[id]`, `/s/[id]` Partial Prerender).
+- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`90 passed (90)`: bổ sung `tests/middleware-snippets.test.ts` 3 tests mới).
+- `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch 7/7 trang).
 
 ## Bước tiếp theo
-1. **Bước 18 (Phase 4 — nhánh `feat/step-18-middleware`):** Viết snippet middleware dev (6 stack: ASP.NET Core + EF Core, Next.js, Express, FastAPI, Flask, Spring Boot) & gắn hộp Quick Connect lên UI Live Stream.
-2. **Bước 18b (Phase 4):** Mở rộng Tab 3 (`explain-parser.ts`) hỗ trợ Multi-DB: SQL Server (`.sqlplan` XML) & MySQL (`EXPLAIN FORMAT=JSON`).
-3. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector).
-4. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).
+1. **Bước 18b (Phase 4 — tách nhánh `feat/step-18b-multidb-explain` từ `develop`):** Mở rộng Tab 3 (`src/lib/core/explain-parser.ts` + `rules.ts` + UI Tab 3) hỗ trợ Multi-DB: **SQL Server (`.sqlplan` XML / `SET STATISTICS XML ON`)** và **MySQL (`EXPLAIN FORMAT=JSON`)** bên cạnh PostgreSQL JSON.
+2. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector).
+3. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).

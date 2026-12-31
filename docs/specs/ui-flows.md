@@ -48,3 +48,6 @@
   - Nút **Pause / Resume Stream**, **Clear Feed** (gọi `DELETE /api/events` khi đang nối Collector), và **Simulate Live Request** (đẩy thật vào `POST /api/ingest` khi Collector đang chạy, hoặc tạo sự kiện demo cục bộ khi chưa bật Collector).
   - Bảng hiển thị `Time`, `Method`, `Route`, `Duration`, `SQL`, `Issue`, `Status`, có bộ lọc (`All`, `Issues`, `N+1 SQL`) và tìm kiếm route.
   - Bấm vào bất kỳ dòng nào sẽ mở **Span Inspector** bên phải (tái sử dụng `SpanInspector` của Tab 2 kèm mục **SQL Spans** đã chuẩn hóa).
+- **Hộp Kết nối nhanh — Quick Connect Middleware (Bước 18):**
+  - Panel thu gọn/mở rộng nằm trên bảng Live Request Stream, cung cấp sẵn 6 snippet copy-paste cho: **ASP.NET Core + EF Core**, **Next.js App Router**, **Express (Node.js)**, **FastAPI**, **Flask**, và **Spring Boot**.
+  - Mọi snippet tuân thủ 3 quy tắc bắt buộc: (1) chỉ chạy khi bật môi trường DEV (`IsDevelopment` / `NODE_ENV=development` / `NETLENS_ENABLED=true` / `@Profile("dev")`), (2) **tuyệt đối không đọc/gửi `Authorization` hay `Cookie`**, (3) gửi non-blocking với timeout ngắn (`<= 500ms`) và nuốt lỗi khi Collector chưa chạy.
