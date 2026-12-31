@@ -3,14 +3,33 @@
 import { useCallback, useState } from 'react';
 
 import type { SqlAnalysisState } from '@/components/sql-tree/SqlTreeView';
-import { parseExplain } from '@/lib/core/explain-parser';
+import { MAX_EXPLAIN_BYTES, parseExplain } from '@/lib/core/explain-parser';
 import { runRules } from '@/lib/core/rules';
-import type { ParseError } from '@/lib/core/types';
+import type { ParseError, SqlExplainDialect } from '@/lib/core/types';
+
+export const SQL_SAMPLE_FILES: Record<
+  SqlExplainDialect,
+  { path: string; fileName: string }
+> = {
+  postgresql: {
+    path: '/samples/slow-query-explain.json',
+    fileName: 'slow-query-explain.json',
+  },
+  sqlserver: {
+    path: '/samples/sqlserver-slow-plan.sqlplan',
+    fileName: 'sqlserver-slow-plan.sqlplan',
+  },
+  mysql: {
+    path: '/samples/mysql-slow-explain.json',
+    fileName: 'mysql-slow-explain.json',
+  },
+};
 
 export function useSqlExplain() {
   const [analysis, setAnalysis] = useState<SqlAnalysisState | null>(null);
   const [error, setError] = useState<ParseError | null>(null);
-  const [sampleLoading, setSampleLoading] = useState(false);
+  const [loadingDialect, setLoadingDialect] =
+    useState<SqlExplainDialect | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   const analyzeText = useCallback((rawText: string, sourceName: string) => {
@@ -31,22 +50,49 @@ export function useSqlExplain() {
     });
   }, []);
 
+  const analyzeFile = useCallback(
+    async (file: File) => {
+      setSampleError(null);
+      if (file.size > MAX_EXPLAIN_BYTES) {
+        setAnalysis(null);
+        setError({
+          code: 'TOO_LARGE',
+          message: `File "${file.name}" exceeds the 5 MB SQL plan limit.`,
+        });
+        return;
+      }
+
+      try {
+        const rawText = await file.text();
+        analyzeText(rawText, file.name);
+      } catch {
+        setAnalysis(null);
+        setError({
+          code: 'INVALID_SCHEMA',
+          message: `Could not read file "${file.name}".`,
+        });
+      }
+    },
+    [analyzeText]
+  );
+
   const loadSample = useCallback(
-    async (failureMessage: string) => {
+    async (dialect: SqlExplainDialect, failureMessage: string) => {
       setSampleError(null);
       setError(null);
-      setSampleLoading(true);
+      setLoadingDialect(dialect);
+      const target = SQL_SAMPLE_FILES[dialect];
       try {
-        const res = await fetch('/samples/slow-query-explain.json');
+        const res = await fetch(target.path);
         if (!res.ok) {
-          throw new Error('Failed to fetch SQL sample');
+          throw new Error(`Failed to fetch ${target.fileName}`);
         }
         const rawText = await res.text();
-        analyzeText(rawText, 'slow-query-explain.json');
+        analyzeText(rawText, target.fileName);
       } catch {
         setSampleError(failureMessage);
       } finally {
-        setSampleLoading(false);
+        setLoadingDialect(null);
       }
     },
     [analyzeText]
@@ -61,9 +107,11 @@ export function useSqlExplain() {
   return {
     analysis,
     error,
-    sampleLoading,
+    sampleLoading: loadingDialect !== null,
+    loadingDialect,
     sampleError,
     analyzeText,
+    analyzeFile,
     loadSample,
     clear,
   };

@@ -2,13 +2,25 @@
 
 import '@xyflow/react/dist/style.css';
 
-import { type ReactNode, useMemo, useState } from 'react';
+import { type DragEvent, type ReactNode, useMemo, useRef, useState } from 'react';
 import { Background, Controls, ReactFlow } from '@xyflow/react';
-import { Database, GitFork, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Database,
+  FileUp,
+  GitFork,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import type { Finding, ParseError, PlanNode } from '@/lib/core/types';
+import { detectExplainDialect } from '@/lib/core/explain-parser';
+import type {
+  Finding,
+  ParseError,
+  PlanNode,
+  SqlExplainDialect,
+} from '@/lib/core/types';
 import type { Dictionary } from '@/lib/i18n';
 
 import {
@@ -29,37 +41,64 @@ export interface SqlAnalysisState {
 interface SqlTreeViewProps {
   analysis: SqlAnalysisState | null;
   error?: ParseError | null;
-  sampleLoading?: boolean;
+  loadingDialect?: SqlExplainDialect | null;
   sampleError?: string | null;
   readOnly?: boolean;
   aiSlot?: ReactNode;
   onAnalyzeText?: (rawText: string, sourceName: string) => void;
-  onLoadSample?: () => void;
+  onSelectFile?: (file: File) => void;
+  onLoadSample?: (dialect: SqlExplainDialect) => void;
   onClear?: () => void;
   dict: Dictionary;
 }
 
 const NODE_TYPES = { planNode: PlanNodeCard };
+const SAMPLE_DIALECTS: SqlExplainDialect[] = [
+  'postgresql',
+  'sqlserver',
+  'mysql',
+];
+
+const DIALECT_BADGE_TONE: Record<
+  SqlExplainDialect,
+  'blue' | 'violet' | 'amber'
+> = {
+  postgresql: 'blue',
+  sqlserver: 'violet',
+  mysql: 'amber',
+};
 
 export function SqlTreeView({
   analysis,
   error = null,
-  sampleLoading = false,
+  loadingDialect = null,
   sampleError = null,
   readOnly = false,
   aiSlot,
   onAnalyzeText,
+  onSelectFile,
   onLoadSample,
   onClear,
   dict,
 }: SqlTreeViewProps) {
   const [rawInput, setRawInput] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const graph = useMemo(() => {
     if (!analysis) return null;
     return buildPlanFlowGraph(analysis.plan, analysis.findings, dict);
   }, [analysis, dict]);
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      onSelectFile?.(file);
+    }
+  };
 
   if (!analysis || !graph) {
     return (
@@ -80,16 +119,78 @@ export function SqlTreeView({
               </div>
             </div>
 
+            {onLoadSample && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-muted">
+                  {dict.sqlTree.samplePrefix}
+                </span>
+                {SAMPLE_DIALECTS.map((dialect) => {
+                  const isLoading = loadingDialect === dialect;
+                  return (
+                    <button
+                      key={dialect}
+                      type="button"
+                      disabled={loadingDialect !== null}
+                      onClick={() => onLoadSample(dialect)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/35 bg-violet-600/15 px-3 py-1.5 text-xs font-medium text-violet-200 transition-colors hover:bg-violet-600/30 disabled:opacity-60"
+                    >
+                      <Sparkles className="size-3" />
+                      {isLoading
+                        ? dict.sqlTree.loadingSample
+                        : dict.sqlTree.dialects[dialect]}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors ${
+              isDragging
+                ? 'border-blue-400 bg-blue-500/10'
+                : 'border-line bg-canvas/70'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 text-xs">
+              <FileUp className="size-4 shrink-0 text-blue-300" />
+              <div>
+                <p className="font-medium text-zinc-200">
+                  {dict.sqlTree.uploadTitle}
+                </p>
+                <p className="text-[11px] text-muted">
+                  {dict.sqlTree.uploadHint}
+                </p>
+              </div>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.sqlplan,.xml,application/json,application/xml,text/xml"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  onSelectFile?.(file);
+                }
+                e.target.value = '';
+              }}
+            />
+
             <button
               type="button"
-              disabled={sampleLoading}
-              onClick={onLoadSample}
-              className="inline-flex items-center gap-2 rounded-lg border border-violet-400/35 bg-violet-600/20 px-3.5 py-2 text-xs font-medium text-violet-200 transition-colors hover:bg-violet-600/30 disabled:opacity-60"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
             >
-              <Sparkles className="size-3.5" />
-              {sampleLoading
-                ? dict.sqlTree.loadingSample
-                : dict.sqlTree.loadSample}
+              <FileUp className="size-3.5" />
+              {dict.sqlTree.uploadButton}
             </button>
           </div>
 
@@ -102,7 +203,7 @@ export function SqlTreeView({
             </label>
             <textarea
               id="explain-json-input"
-              rows={8}
+              rows={7}
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
               placeholder={dict.sqlTree.pastePlaceholder}
@@ -110,28 +211,56 @@ export function SqlTreeView({
             />
           </div>
 
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-muted">
+              {dict.sqlTree.exportGuideTitle}:
+            </p>
             <button
               type="button"
-              onClick={() => onAnalyzeText?.(rawInput, dict.sqlTree.pastedSource)}
+              onClick={() =>
+                onAnalyzeText?.(rawInput, dict.sqlTree.pastedSource)
+              }
               className="inline-flex items-center gap-2 rounded-lg border border-blue-500/35 bg-blue-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-500"
             >
               <GitFork className="size-3.5" />
               {dict.sqlTree.analyzeButton}
             </button>
           </div>
+
+          <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+            {SAMPLE_DIALECTS.map((dialect) => {
+              const hint = dict.sqlTree.exportHints[dialect];
+              return (
+                <div
+                  key={dialect}
+                  className="rounded-lg border border-line bg-canvas/70 px-3 py-2.5"
+                >
+                  <p className="text-[11px] font-semibold text-zinc-300">
+                    {hint.label}
+                  </p>
+                  <p className="mt-1 break-words font-mono text-[11px] text-zinc-400">
+                    {hint.command}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {(sampleError || error) && (
           <StatusBanner
             variant="error"
-            message={sampleError ?? (error ? dict.errors[error.code] : '')}
+            message={
+              sampleError ?? (error ? dict.sqlTree.errors[error.code] : '')
+            }
             detail={error?.message}
           />
         )}
       </div>
     );
   }
+
+  const dialect = detectExplainDialect(analysis.plan);
 
   const resolvedSelected =
     (selectedNodeId
@@ -153,6 +282,9 @@ export function SqlTreeView({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <span className="text-muted">{dict.sqlTree.activePlan}:</span>
+          <Badge tone={DIALECT_BADGE_TONE[dialect]}>
+            {dict.sqlTree.dialects[dialect]}
+          </Badge>
           <code className="rounded border border-line bg-canvas px-2 py-0.5 font-mono text-zinc-200">
             {analysis.sourceName}
           </code>

@@ -1,0 +1,51 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "17340.50"
+    },
+    "ordering_operation": {
+      "using_filesort": true,
+      "cost_info": {
+        "sort_cost": "252.75"
+      },
+      "nested_loop": [
+        {
+          "table": {
+            "table_name": "orders",
+            "access_type": "ALL",
+            "rows_examined_per_scan": 162000,
+            "rows_produced_per_join": 1850,
+            "filtered": "1.14",
+            "cost_info": {
+              "read_cost": "14820.25",
+              "eval_cost": "1620.00",
+              "prefix_cost": "16440.25",
+              "data_read_per_join": "480K"
+            },
+            "attached_condition": "((`orders`.`status` = 'pending') and (`orders`.`created_at` >= DATE'2026-01-01'))"
+          }
+        },
+        {
+          "table": {
+            "table_name": "customers",
+            "access_type": "eq_ref",
+            "possible_keys": ["PRIMARY"],
+            "key": "PRIMARY",
+            "key_length": "8",
+            "ref": ["shop.orders.customer_id"],
+            "rows_examined_per_scan": 1,
+            "rows_produced_per_join": 1850,
+            "filtered": "100.00",
+            "cost_info": {
+              "read_cost": "462.50",
+              "eval_cost": "185.00",
+              "prefix_cost": "17087.75",
+              "data_read_per_join": "210K"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

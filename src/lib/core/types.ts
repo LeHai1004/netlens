@@ -32,10 +32,13 @@ export interface TraceSpan {
   sqlSpans: SqlSpan[]; // rỗng [] nếu chỉ đọc từ .har
 }
 
+export type SqlExplainDialect = 'postgresql' | 'sqlserver' | 'mysql';
+
 export interface PlanNode {
   id: string;
   nodeType: string;
   relation?: string;
+  dialect?: SqlExplainDialect;
   actualTimeMs: number;
   estRows: number;
   actualRows: number;

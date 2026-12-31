@@ -51,9 +51,15 @@
   - Tạo `src/components/live/QuickConnectPanel.tsx` (panel thu gọn/mở rộng có 6 tab ngôn ngữ, nhãn file/env/SQL support, nút Copy) và gắn vào `LiveStreamView.tsx` + `src/app/page.tsx`.
   - Tạo `tests/middleware-snippets.test.ts` (3 tests kiểm tra 6 stack, endpoint, dev-guard, không rò rỉ `Authorization`/`Cookie`) → `90/90` tests pass; `lint`, `tsc`, `typecheck:collector`, `next build` đều exit 0.
   - Đã kiểm thử thực chiến thành công với dự án backend thật `PortfolioMap.Api` (ASP.NET Core + EF Core + SQL Server): bắt trực tiếp API, T-SQL thật từ EF Core và lỗi `DUPLICATE_CALL` (`/api/auth/me` ×8/giây).
+- **Bước 18b hoàn tất (đã commit & merge về `develop`):**
+  - Tạo đặc tả `docs/specs/explain-multidb-spec.md`; bổ sung `SqlExplainDialect` (`postgresql | sqlserver | mysql`) và trường tùy chọn `dialect` vào `PlanNode` (`src/lib/core/types.ts`) & `planNodeSchema` (`src/lib/validation.ts`) giữ tương thích ngược snapshot cũ.
+  - Nâng cấp `src/lib/core/explain-parser.ts` (100% Pure TS, có XML parser nội bộ chặn `<!DOCTYPE`/`<!ENTITY`, trần 5 MB / 10.000 node / depth 64) tự nhận diện **PostgreSQL JSON**, **SQL Server `.sqlplan` XML** (Actual & Estimated, gom multi-thread `RunTimeCountersPerThread`, `ActualRowsRead - ActualRows`) và **MySQL / MariaDB `EXPLAIN`/`ANALYZE FORMAT=JSON`**.
+  - Nâng cấp `src/lib/core/rules.ts` Luật 4 (`SEQ_SCAN_HEAVY` khớp `Seq Scan`, `Parallel Seq Scan`, `Table Scan`, `Clustered Index Scan`, `Full Table Scan (ALL)`, `Full Index Scan (index)`) và `layout.ts` (không đánh nhãn xanh `Indexed Access` cho full scan).
+  - Thêm 2 bộ mẫu mới (`sqlserver-slow-plan.sqlplan`, `mysql-slow-explain.json`) ở cả `src/samples/` & `public/samples/`; nâng cấp `useSqlExplain.ts`, `SqlTreeView.tsx`, `Badge.tsx`, `i18n.ts`, `page.tsx` hỗ trợ kéo-thả/chọn file `.sqlplan`/`.xml`/`.json`, 3 nút nạp mẫu nhanh, hướng dẫn xuất plan 3 DB, badge hệ DB tự nhận diện và thông báo lỗi riêng cho Tab 3.
+  - Mở rộng `tests/explain-parser.test.ts` (11 tests) và `tests/rules.test.ts` (12 tests) → `98/98` tests pass.
 
 ## Đang sửa dở
-- Bước 16, 17, 18 đã merge sạch vào `develop` (working tree sạch). Sẵn sàng sang **Bước 18b (Multi-DB SQL Plan: SQL Server `.sqlplan` XML + MySQL `EXPLAIN FORMAT=JSON`)**. Chưa đụng vào `docs/references/figma-ui/`.
+- Bước 16, 17, 18 và 18b đã merge sạch vào `develop` (working tree sạch). Sẵn sàng sang **Bước 19 (Kiểm thử biên toàn diện & Review Subagent độc lập Phase 4)**. Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -75,10 +81,9 @@
 - `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
 - `npm.cmd run typecheck:collector` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`90 passed (90)`: bổ sung `tests/middleware-snippets.test.ts` 3 tests mới).
+- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`98 passed (98)`: +8 test Multi-DB mới cho SQL Server `.sqlplan` XML, MySQL/MariaDB JSON và Luật 4).
 - `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch 7/7 trang).
 
 ## Bước tiếp theo
-1. **Bước 18b (Phase 4 — tách nhánh `feat/step-18b-multidb-explain` từ `develop`):** Mở rộng Tab 3 (`src/lib/core/explain-parser.ts` + `rules.ts` + UI Tab 3) hỗ trợ Multi-DB: **SQL Server (`.sqlplan` XML / `SET STATISTICS XML ON`)** và **MySQL (`EXPLAIN FORMAT=JSON`)** bên cạnh PostgreSQL JSON.
-2. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector).
-3. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).
+1. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector) + gọi subagent Reviewer độc lập soi toàn bộ Phase 4.
+2. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).

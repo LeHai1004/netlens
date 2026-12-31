@@ -1,4 +1,8 @@
-import type { ParseError, RedactionRules } from './core/types';
+import type {
+  ParseError,
+  RedactionRules,
+  SqlExplainDialect,
+} from './core/types';
 
 export type Locale = 'en' | 'vi';
 
@@ -111,9 +115,13 @@ export interface Dictionary {
   sqlTree: {
     emptyTitle: string;
     emptySubtitle: string;
+    uploadTitle: string;
+    uploadButton: string;
+    uploadHint: string;
     pasteLabel: string;
     pastePlaceholder: string;
     analyzeButton: string;
+    samplePrefix: string;
     loadSample: string;
     loadingSample: string;
     sampleLoadFailed: string;
@@ -122,6 +130,10 @@ export interface Dictionary {
     clearPlan: string;
     treeTitle: string;
     treeHint: string;
+    dialects: Record<SqlExplainDialect, string>;
+    exportGuideTitle: string;
+    exportHints: Record<SqlExplainDialect, { label: string; command: string }>;
+    errors: Record<ParseError['code'], string>;
     bottleneckBadge: (pct: number) => string;
     mismatchBadge: string;
     indexedBadge: string;
@@ -408,21 +420,52 @@ const en: Dictionary = {
     },
   },
   sqlTree: {
-    emptyTitle: 'Paste PostgreSQL EXPLAIN ANALYZE JSON',
+    emptyTitle: 'Multi-DB SQL Execution Plan Analyzer',
     emptySubtitle:
-      'Run EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) in PostgreSQL and paste the output below, or load the sample plan.',
-    pasteLabel: 'EXPLAIN JSON input',
-    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
-    analyzeButton: 'Analyze EXPLAIN Plan',
-    loadSample: 'Load Sample: Slow SQL EXPLAIN',
-    loadingSample: 'Loading sample...',
-    sampleLoadFailed:
-      'Could not fetch sample EXPLAIN JSON from /samples/slow-query-explain.json.',
+      'Auto-detects PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, and MySQL / MariaDB EXPLAIN FORMAT=JSON — parsed 100% locally.',
+    uploadTitle: 'Drop a .sqlplan, .xml, or .json execution plan file here',
+    uploadButton: 'Choose plan file',
+    uploadHint: 'Supports .sqlplan (SSMS), .xml, .json • Up to 5 MB',
+    pasteLabel: 'Or paste raw EXPLAIN JSON / Showplan XML',
+    pastePlaceholder:
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}',
+    analyzeButton: 'Analyze Execution Plan',
+    samplePrefix: 'Quick samples:',
+    loadSample: 'Load Sample',
+    loadingSample: 'Loading...',
+    sampleLoadFailed: 'Could not fetch sample SQL execution plan file.',
     activePlan: 'Active SQL plan',
-    pastedSource: 'Pasted EXPLAIN JSON',
+    pastedSource: 'Pasted Execution Plan',
     clearPlan: 'Clear plan',
     treeTitle: 'Execution Plan Tree',
     treeHint: 'Drag to pan • Scroll to zoom • Click any node to inspect',
+    dialects: {
+      postgresql: 'PostgreSQL',
+      sqlserver: 'SQL Server',
+      mysql: 'MySQL / MariaDB',
+    },
+    exportGuideTitle: 'How to export an Execution Plan',
+    exportHints: {
+      postgresql: {
+        label: 'PostgreSQL',
+        command: 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;',
+      },
+      sqlserver: {
+        label: 'SQL Server (SSMS)',
+        command: 'Ctrl+M → Save Execution Plan As (.sqlplan) or SET STATISTICS XML ON;',
+      },
+      mysql: {
+        label: 'MySQL / MariaDB',
+        command: 'EXPLAIN FORMAT=JSON SELECT ...;',
+      },
+    },
+    errors: {
+      EMPTY_INPUT: 'Execution plan input is empty.',
+      INVALID_JSON: 'Input is not valid JSON or SQL Server XML.',
+      INVALID_SCHEMA:
+        'Unsupported SQL plan format (expected PostgreSQL JSON, SQL Server .sqlplan XML, or MySQL FORMAT=JSON).',
+      TOO_LARGE: 'Execution plan exceeds the 5 MB browser limit.',
+    },
     bottleneckBadge: (pct) => `BOTTLENECK: ${pct}% time`,
     mismatchBadge: 'Row Est. Mismatch',
     indexedBadge: 'Indexed Access',
@@ -432,10 +475,10 @@ const en: Dictionary = {
     inspector: {
       title: 'SQL Inspector',
       empty: 'Click a node in the execution tree to inspect buffers, rows, and findings.',
-      actualTime: 'Actual time',
+      actualTime: 'Actual time / cost',
       timeShare: 'Share of total',
-      bufferHits: 'Buffer hits',
-      diskReads: 'Disk reads',
+      bufferHits: 'Logical reads / hits',
+      diskReads: 'Physical disk reads',
       rowEstimation: 'Row Estimation',
       estimated: 'Estimated rows',
       actual: 'Actual rows',
@@ -733,21 +776,52 @@ const vi: Dictionary = {
     },
   },
   sqlTree: {
-    emptyTitle: 'Dán JSON EXPLAIN ANALYZE của PostgreSQL',
+    emptyTitle: 'Phân tích Cây thực thi SQL Đa Hệ CSDL (Multi-DB)',
     emptySubtitle:
-      'Chạy lệnh EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) trong PostgreSQL rồi dán vào ô dưới, hoặc nạp mẫu để xem cây thực thi.',
-    pasteLabel: 'Dữ liệu EXPLAIN JSON',
-    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
-    analyzeButton: 'Phân tích EXPLAIN Plan',
-    loadSample: 'Nạp mẫu: Slow SQL EXPLAIN',
-    loadingSample: 'Đang nạp mẫu...',
-    sampleLoadFailed:
-      'Không tải được file mẫu từ /samples/slow-query-explain.json.',
+      'Tự động nhận diện PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML và MySQL / MariaDB EXPLAIN FORMAT=JSON — chạy 100% cục bộ.',
+    uploadTitle: 'Kéo thả file .sqlplan, .xml hoặc .json kế hoạch thực thi vào đây',
+    uploadButton: 'Chọn file plan',
+    uploadHint: 'Hỗ trợ .sqlplan (SSMS), .xml, .json • Tối đa 5 MB',
+    pasteLabel: 'Hoặc dán trực tiếp dữ liệu EXPLAIN JSON / Showplan XML',
+    pastePlaceholder:
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}',
+    analyzeButton: 'Phân tích Kế hoạch SQL',
+    samplePrefix: 'Nạp mẫu nhanh:',
+    loadSample: 'Nạp mẫu',
+    loadingSample: 'Đang nạp...',
+    sampleLoadFailed: 'Không tải được file mẫu kế hoạch SQL.',
     activePlan: 'Kế hoạch SQL đang mở',
-    pastedSource: 'EXPLAIN JSON vừa dán',
+    pastedSource: 'Kế hoạch SQL vừa dán',
     clearPlan: 'Xóa kế hoạch',
     treeTitle: 'Cây kế hoạch thực thi SQL',
     treeHint: 'Kéo để di chuyển • Cuộn để phóng to/thu nhỏ • Bấm vào node để xem chi tiết',
+    dialects: {
+      postgresql: 'PostgreSQL',
+      sqlserver: 'SQL Server',
+      mysql: 'MySQL / MariaDB',
+    },
+    exportGuideTitle: 'Cách xuất Execution Plan từ công cụ Database',
+    exportHints: {
+      postgresql: {
+        label: 'PostgreSQL',
+        command: 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;',
+      },
+      sqlserver: {
+        label: 'SQL Server (SSMS)',
+        command: 'Ctrl+M → Save Execution Plan As (.sqlplan) hoặc SET STATISTICS XML ON;',
+      },
+      mysql: {
+        label: 'MySQL / MariaDB',
+        command: 'EXPLAIN FORMAT=JSON SELECT ...;',
+      },
+    },
+    errors: {
+      EMPTY_INPUT: 'Dữ liệu kế hoạch SQL đang trống.',
+      INVALID_JSON: 'Dữ liệu không đúng định dạng JSON hoặc XML hợp lệ.',
+      INVALID_SCHEMA:
+        'Cấu trúc kế hoạch SQL không hợp lệ (cần PostgreSQL JSON, SQL Server .sqlplan XML hoặc MySQL FORMAT=JSON).',
+      TOO_LARGE: 'File kế hoạch SQL vượt quá giới hạn 5 MB trên trình duyệt.',
+    },
     bottleneckBadge: (pct) => `NGHẼN: ${pct}% thời gian`,
     mismatchBadge: 'Lệch ước lượng dòng',
     indexedBadge: 'Quét qua Index',
@@ -757,10 +831,10 @@ const vi: Dictionary = {
     inspector: {
       title: 'Chi tiết SQL Node',
       empty: 'Bấm vào một node trên cây để xem buffer, số dòng ước lượng và cảnh báo.',
-      actualTime: 'Thời gian thực',
+      actualTime: 'Thời gian / chi phí',
       timeShare: 'Tỷ trọng tổng',
-      bufferHits: 'Buffer hits (RAM)',
-      diskReads: 'Disk reads (Ổ đĩa)',
+      bufferHits: 'Đọc RAM (Logical/Hit)',
+      diskReads: 'Đọc đĩa (Physical)',
       rowEstimation: 'Ước lượng số dòng',
       estimated: 'Ước tính (Est.)',
       actual: 'Thực tế (Actual)',

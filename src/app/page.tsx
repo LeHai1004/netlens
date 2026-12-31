@@ -270,15 +270,19 @@ export default function HomePage() {
           <SqlTreeView
             analysis={sql.analysis}
             error={sql.error}
-            sampleLoading={sql.sampleLoading}
+            loadingDialect={sql.loadingDialect}
             sampleError={sql.sampleError}
             onAnalyzeText={(rawText, sourceName) => {
               sqlAi.reset();
               sql.analyzeText(rawText, sourceName);
             }}
-            onLoadSample={() => {
+            onSelectFile={(file) => {
               sqlAi.reset();
-              void sql.loadSample(dict.sqlTree.sampleLoadFailed);
+              void sql.analyzeFile(file);
+            }}
+            onLoadSample={(dialect) => {
+              sqlAi.reset();
+              void sql.loadSample(dialect, dict.sqlTree.sampleLoadFailed);
             }}
             onClear={() => {
               sqlAi.reset();
