@@ -38,3 +38,13 @@
   - Tô màu node theo kết quả Luật 4 (`SEQ_SCAN_HEAVY` đỏ kèm `%` thời gian, `ROW_EST_MISMATCH` vàng, node ổn/index xanh).
   - Bấm vào bất kỳ node nào trên cây để xem chi tiết ở cột **SQL Inspector** (Buffer hits, Disk reads, thanh so sánh Estimated vs Actual rows, và danh sách Rule Engine Findings của node đó).
 - **Trạng thái lỗi:** Dán JSON sai/rỗng/sai schema hiện `StatusBanner` rõ lỗi (`EMPTY_INPUT`, `INVALID_JSON`, `INVALID_SCHEMA`, `TOO_LARGE`), không trắng trang.
+
+## 5. Chế độ Local Live Stream (Bước 17)
+- **Điều hướng trên Topbar:** Bộ chuyển chế độ `Public Analyzer` | `Local Live Stream` ngay trên Topbar. Khi chọn `Local Live Stream`, ẩn thanh 3 tab của Public Analyzer và hiển thị giao diện Live Stream.
+- **Chống CORS & Mixed Content (Vercel HTTPS vs Localhost HTTP):**
+  - Chỉ cho phép polling `GET http://127.0.0.1:3001/api/events` mỗi `1.5s` khi mở ứng dụng trên HTTP loopback (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*`).
+  - Khi mở trên Vercel / HTTPS: **không gọi `fetch` tới `localhost:3001`**, hiển thị banner **Chế độ Demo** kèm hướng dẫn 2 lệnh chạy local (`npm.cmd run collector` và `npm.cmd run dev`), nạp sẵn vài sự kiện mẫu và cho phép bấm **Simulate Live Request** chạy trực tiếp qua `redactTrace` + `runRules` ở trình duyệt.
+- **Hành động & Bảng Live Stream:**
+  - Nút **Pause / Resume Stream**, **Clear Feed** (gọi `DELETE /api/events` khi đang nối Collector), và **Simulate Live Request** (đẩy thật vào `POST /api/ingest` khi Collector đang chạy, hoặc tạo sự kiện demo cục bộ khi chưa bật Collector).
+  - Bảng hiển thị `Time`, `Method`, `Route`, `Duration`, `SQL`, `Issue`, `Status`, có bộ lọc (`All`, `Issues`, `N+1 SQL`) và tìm kiếm route.
+  - Bấm vào bất kỳ dòng nào sẽ mở **Span Inspector** bên phải (tái sử dụng `SpanInspector` của Tab 2 kèm mục **SQL Spans** đã chuẩn hóa).

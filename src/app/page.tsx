@@ -5,13 +5,19 @@ import { useMemo, useState } from 'react';
 import { AiDiagnosisCard } from '@/components/ai/AiDiagnosisCard';
 import { DropzoneCard } from '@/components/import/DropzoneCard';
 import { RedactionDiffTable } from '@/components/import/RedactionDiffTable';
-import { type AnalyzerTab, Topbar } from '@/components/layout/Topbar';
+import {
+  type AnalyzerTab,
+  Topbar,
+  type WorkspaceMode,
+} from '@/components/layout/Topbar';
+import { LiveStreamView } from '@/components/live/LiveStreamView';
 import { type ShareDraft, ShareModal } from '@/components/share/ShareModal';
 import { SqlTreeView } from '@/components/sql-tree/SqlTreeView';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useAiDiagnosis } from '@/hooks/useAiDiagnosis';
 import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
+import { useLiveStream } from '@/hooks/useLiveStream';
 import { useLocale } from '@/hooks/useLocale';
 import { useSqlExplain } from '@/hooks/useSqlExplain';
 import { DEFAULT_REDACTION_RULES, redactTrace } from '@/lib/core/redactor';
@@ -32,6 +38,7 @@ function computeTotalDurationMs(spans: TraceSpan[]): number {
 
 export default function HomePage() {
   const { locale, toggleLocale } = useLocale();
+  const [mode, setMode] = useState<WorkspaceMode>('public');
   const [activeTab, setActiveTab] = useState<AnalyzerTab>('import');
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -41,6 +48,7 @@ export default function HomePage() {
   const sql = useSqlExplain();
   const harAi = useAiDiagnosis();
   const sqlAi = useAiDiagnosis();
+  const live = useLiveStream(mode === 'live');
   const dict = DICTIONARIES[locale];
 
   const handleLoadSample = async () => {
@@ -145,6 +153,8 @@ export default function HomePage() {
       <Topbar
         locale={locale}
         onToggleLocale={toggleLocale}
+        mode={mode}
+        onSelectMode={setMode}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         requestCount={worker.data?.spans.length ?? 0}
@@ -155,7 +165,21 @@ export default function HomePage() {
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {activeTab === 'import' && (
+        {mode === 'live' && (
+          <LiveStreamView
+            connectionStatus={live.connectionStatus}
+            events={live.events}
+            maxBuffer={live.maxBuffer}
+            paused={live.paused}
+            simulating={live.simulating}
+            onTogglePause={() => live.setPaused((prev) => !prev)}
+            onClear={() => void live.clear()}
+            onSimulate={() => void live.simulate()}
+            dict={dict}
+          />
+        )}
+
+        {mode === 'public' && activeTab === 'import' && (
           <>
             <DropzoneCard
               dict={dict}
@@ -208,7 +232,7 @@ export default function HomePage() {
           </>
         )}
 
-        {activeTab === 'waterfall' && (
+        {mode === 'public' && activeTab === 'waterfall' && (
           <WaterfallView
             spans={worker.data?.spans ?? []}
             findings={worker.data?.findings ?? []}
@@ -241,7 +265,7 @@ export default function HomePage() {
           />
         )}
 
-        {activeTab === 'sql' && (
+        {mode === 'public' && activeTab === 'sql' && (
           <SqlTreeView
             analysis={sql.analysis}
             error={sql.error}

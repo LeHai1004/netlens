@@ -39,9 +39,14 @@
   - Tạo đặc tả `docs/specs/collector-spec.md`, `collector/server.ts` (Node v24 thuần với `node:http`, 0 dependency mới, bind loopback `127.0.0.1:3001`, RAM ring buffer FIFO 200 event, 4 endpoints `POST /api/ingest`, `GET /api/events`, `DELETE /api/events`, `GET /health`), `collector/tsconfig.json` (typecheck độc lập với `erasableSyntaxOnly: true`), thêm scripts `collector` & `typecheck:collector` vào `package.json`, loại `tests/collector.test.ts` khỏi `tsconfig.json` gốc, và viết 10 unit/handler tests trong `tests/collector.test.ts`.
   - Đã gọi subagent Reviewer độc lập (`research`) và fix sạch 2 `[High]` (chặn DNS rebinding qua `Host` header, format `[::1]` cho IPv6 loopback), 3 `[Medium]` (giới hạn biên `timestamp`, đóng kết nối `Connection: close` + `destroy()` trên `413`, shallow-copy `sqlSpans: []` cho `DUPLICATE_CALL` + ID duy nhất) và 4 `[Low]` (media type `application/json` chặt, chặn `Origin` rỗng + luôn gắn `Vary: Origin`, `realpathSync`, graceful shutdown `closeIdleConnections` + báo lỗi `EADDRINUSE`).
   - Đã verify chạy thật process `node collector/server.ts` qua HTTP thật (`/health` → `ok`, `/api/ingest` → che `?token=<REDACTED_QUERY>`, `/api/events` → `1`, `DELETE /api/events` → `1`).
+- **Bước 17 hoàn tất (đã commit trên `feat/step-17-live-stream` & merge về `develop`):**
+  - Cập nhật mục 5 trong `docs/specs/ui-flows.md` và bổ sung từ điển `EN/VI` (`modes`, `live`, `sqlHeading`) trong `src/lib/i18n.ts`.
+  - Tạo `src/lib/live-stream.ts` (pure helpers không import `collector/`, `isLocalHttpOrigin` chống Mixed Content/CORS trên HTTPS, `parseCollectorEventsPayload`, `createLocalDemoEvent` chạy `redactTrace` + `runRules` thật) và `src/hooks/useLiveStream.ts` (`useSyncExternalStore` tương thích React 19, polling `1.5s` chỉ khi ở HTTP loopback, `simulate` đẩy thật vào `POST /api/ingest` khi collector online hoặc chạy demo cục bộ, `clear` gọi `DELETE /api/events`).
+  - Tạo `src/components/live/LiveStreamView.tsx` (status badge, Pause/Resume, Clear Feed, Simulate Live Request, banner hướng dẫn chạy local trên HTTPS/offline, filter `All`/`Issues`/`N+1 SQL` + search, bảng Live Request Stream), nâng cấp `SpanInspector.tsx` hiển thị thêm `Normalized SQL Spans` và nút đóng, thêm bộ chuyển chế độ `Public Analyzer | Local Live Stream` trong `Topbar.tsx`, nối vào `src/app/page.tsx`.
+  - Bổ sung 4 unit tests trong `tests/live-stream.test.ts` → `87/87` tests pass; `npm.cmd run lint`, `tsc --noEmit`, `typecheck:collector` và `npm.cmd run build` đều exit 0 (đã fix mốc `DEMO_BASE_TIMESTAMP_MS` cố định tránh lỗi prerender `Date.now()` của Next.js 16 `cacheComponents`).
 
 ## Đang sửa dở
-- Bước 16 đã merge xong về `develop`. Sẵn sàng chốt spec & triển khai **Bước 17 (UI Local Live Stream)**. Chưa đụng vào `docs/references/figma-ui/`.
+- Đã merge Bước 17 về `develop`. Đang triển khai **Bước 18 (Quick Connect Middleware Dev — 6 stack)** trên nhánh `feat/step-18-middleware`. Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -50,6 +55,8 @@
   - Bước 13 đã tự rà soát theo checklist bảo mật 5 lớp của NetLens (`docs/specs/api-spec.md`, không cần cài `cloudflare/security-audit-skill`).
   - Upstash Redis trên Vercel hiện để trống (tự dùng fallback RAM trong `src/lib/db/redis.ts`), có thể bổ sung sau nếu cần rate-limit đồng bộ nhiều instance.
   - Chuỗi `DATABASE_URL` Neon cho driver `postgres` bỏ `&channel_binding=require`, chỉ giữ đến `?sslmode=require`.
+- **Kế hoạch mở rộng Multi-DB SQL Plan (Bước 18b — đã chốt với user để giữ cho phiên sau):**
+  - Mở rộng `src/lib/core/explain-parser.ts` (và Tab 3 React Flow) hỗ trợ thêm **SQL Server (`.sqlplan` XML / `SET STATISTICS XML ON`)** và **MySQL (`EXPLAIN FORMAT=JSON`)** bên cạnh PostgreSQL JSON, quy chung về `PlanNode` + Luật 4 (`SEQ_SCAN_HEAVY` / `Table Scan` / `Clustered Index Scan` & `ROW_EST_MISMATCH`).
 - **Kế hoạch nâng cấp Bước 20 (đã chốt với user để giữ cho phiên sau):**
   - Dựng **Landing Page** ngầu (tham khảo phong cách `Pilune`) tại `/` và chuyển Web Analyzer sang `/app` (giữ nguyên `/s/[id]`), có nút **Launch Web App** & nút **Download Desktop** trỏ tới GitHub Releases.
   - Đổi **Favicon** + **OpenGraph image** thương hiệu NetLens.
@@ -61,12 +68,11 @@
 - `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
 - `npm.cmd run typecheck:collector` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `12 passed (12)` (`83 passed (83)`: bổ sung `tests/collector.test.ts` 10 tests mới).
-- `npm.cmd run build` -> exit `0` (build sạch `/`, `/api/analyze`, `/api/snapshots`, `/api/snapshots/[id]`, `/s/[id]` Partial Prerender; `collector/` tách hoàn toàn khỏi Vercel bundle).
-- E2E smoke test `node collector/server.ts` trên `127.0.0.1:3016` -> `LIVE_E2E_OK ok /live?token=<REDACTED_QUERY> 1 1`.
+- `npx.cmd vitest run` -> exit `0`, `13 passed (13)` (`87 passed (87)`: bổ sung `tests/live-stream.test.ts` 4 tests mới).
+- `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch `/`, `/api/analyze`, `/api/snapshots`, `/api/snapshots/[id]`, `/s/[id]` Partial Prerender).
 
 ## Bước tiếp theo
-1. **Bước 17 (Phase 4 — tách nhánh `feat/step-17-live-stream` từ `develop`):** Dựng UI Local Live Stream (polling `GET http://localhost:3001/api/events` mỗi 1.5s khi mở ở `localhost`, chế độ Demo + hướng dẫn chạy local trên Vercel để tránh CORS/Mixed Content).
-2. **Bước 18:** Viết snippet middleware dev (Next.js, Flask, ASP.NET) để gửi log & SQL hooks vào Collector.
+1. **Bước 18 (Phase 4 — nhánh `feat/step-18-middleware`):** Viết snippet middleware dev (6 stack: ASP.NET Core + EF Core, Next.js, Express, FastAPI, Flask, Spring Boot) & gắn hộp Quick Connect lên UI Live Stream.
+2. **Bước 18b (Phase 4):** Mở rộng Tab 3 (`explain-parser.ts`) hỗ trợ Multi-DB: SQL Server (`.sqlplan` XML) & MySQL (`EXPLAIN FORMAT=JSON`).
 3. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector).
 4. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).
