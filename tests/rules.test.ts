@@ -320,4 +320,45 @@ describe('runRules', () => {
       }),
     ]);
   });
+
+  it('detects SEQ_SCAN_HEAVY and ROW_EST_MISMATCH in SQL Server .sqlplan sample', () => {
+    const samplePath = resolve(
+      process.cwd(),
+      'src/samples/sqlserver-slow-plan.sqlplan'
+    );
+    const rawXml = readFileSync(samplePath, 'utf8');
+    const parsed = parseExplain(rawXml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const findings = runRules([], parsed.data);
+    expect(findings[0]).toMatchObject({
+      ruleId: 'SEQ_SCAN_HEAVY',
+      severity: 'critical',
+      target: 'Clustered Index Scan on Orders',
+    });
+    expect(findings.filter((f) => f.ruleId === 'ROW_EST_MISMATCH')).toHaveLength(
+      2
+    );
+  });
+
+  it('detects SEQ_SCAN_HEAVY in MySQL EXPLAIN FORMAT=JSON sample without false positives on eq_ref', () => {
+    const samplePath = resolve(
+      process.cwd(),
+      'src/samples/mysql-slow-explain.json'
+    );
+    const rawJson = readFileSync(samplePath, 'utf8');
+    const parsed = parseExplain(rawJson);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const findings = runRules([], parsed.data);
+    expect(findings).toEqual([
+      expect.objectContaining({
+        ruleId: 'SEQ_SCAN_HEAVY',
+        severity: 'critical',
+        target: 'Full Table Scan (ALL) on orders',
+      }),
+    ]);
+  });
 });

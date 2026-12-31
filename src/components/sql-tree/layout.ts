@@ -41,7 +41,12 @@ export function getNodeTone(
   if (nodeFindings.some((f) => f.severity === 'warning')) {
     return 'warning';
   }
-  if (node.nodeType.toLowerCase().includes('index')) {
+  const lower = node.nodeType.toLowerCase();
+  if (
+    lower.includes('index') &&
+    !lower.includes('clustered index scan') &&
+    !lower.includes('full index scan')
+  ) {
     return 'indexed';
   }
   return 'neutral';

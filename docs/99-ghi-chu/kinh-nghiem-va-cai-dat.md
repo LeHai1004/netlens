@@ -28,9 +28,10 @@ npm.cmd install lucide-react zod @xyflow/react
 npm.cmd install -D vitest @types/node
 ```
 
-### C. Các gói dự kiến cài thêm ở Phase 3–4 *(sẽ cập nhật khi tới bước)*
-- **Bước 12 (DB & Rate-limit):** `drizzle-orm`, `drizzle-kit`, driver PostgreSQL (`@neondatabase/serverless` hoặc `pg`), `@upstash/redis`, `nanoid`.
-- **Bước 16 (Local Collector):** `tsx` (chạy `collector/server.ts` riêng ở `localhost:3001`).
+### C. Các gói đã cài thêm ở Phase 3–4
+- **Bước 12 (DB & Rate-limit):** `drizzle-orm`, `postgres`, `nanoid`, `@upstash/redis`, `@upstash/ratelimit`, `drizzle-kit` (dev).
+- **Bước 16 (Local Collector):** **0 gói mới** — tận dụng Node `v24.15.0` chạy thẳng `node collector/server.ts` bằng native TypeScript type-stripping + `node:http`.
+- **Bước 18b (Multi-DB SQL EXPLAIN):** **0 gói mới** — tự viết bộ XML parser Pure TS nội bộ cho SQL Server `.sqlplan` (chặn `<!DOCTYPE`/`<!ENTITY`) và chuẩn hóa MySQL/MariaDB `EXPLAIN FORMAT=JSON`.
 
 ---
 
@@ -88,3 +89,34 @@ npm.cmd install -D vitest @types/node
    npm.cmd run build
    ```
 4. **Chạy thực tế trên trình duyệt kiểm tra kỹ** rồi mới commit & merge.
+
+---
+
+## 5. Kinh nghiệm tối ưu hiệu năng Web / API (Rút ra từ test thực chiến bằng NetLens)
+
+1. **Chống bắn lại API thừa khi người dùng đổi tab (`@tanstack/react-query`):**
+   - *Hiện tượng thực tế:* Mặc định React Query đặt `staleTime: 0` và `refetchOnWindowFocus: true`. Chỉ cần người dùng chuyển sang tab khác rồi quay lại, trình duyệt tự bắn lại toàn bộ API (`/api/tags`, `/api/universities`, `/api/map/pins`...) dù dữ liệu hầu như chưa đổi.
+   - *Cách cấu hình tối ưu ngay khi khởi tạo dự án mới:*
+     ```ts
+     const queryClient = new QueryClient({
+       defaultOptions: {
+         queries: {
+           staleTime: 60 * 1000,       // Giữ dữ liệu "tươi" ít nhất 1 phút
+           gcTime: 5 * 60 * 1000,      // Giữ cache trong RAM 5 phút sau khi unmount
+           refetchOnWindowFocus: false, // Không tự bắn lại toàn app khi đổi tab
+           retry: 1,
+         },
+       },
+     });
+     ```
+   - *Phân tầng 3 nhóm dữ liệu khi gọi API:*
+     - **Danh mục tĩnh / ít đổi** (`tags`, `universities`, `provinces`, `categories`): đặt `staleTime: 10 * 60 * 1000` (10–30 phút) hoặc `Infinity`; phía Backend gắn thêm `Cache-Control: public, max-age=300` (hoặc `ETag`).
+     - **Thông tin phiên đăng nhập (`/api/auth/me`):** chỉ gọi qua **1 nguồn duy nhất** (`AuthContext` hoặc 1 `queryKey: ['auth', 'me']` chung với `staleTime: 5 * 60 * 1000`), **không** để từng component con tự gọi `fetch('/api/auth/me')` trong `useEffect` (dễ nổ lỗi `DUPLICATE_CALL` ×5–8 lần/giây).
+     - **Dữ liệu thời gian thực** (tin nhắn, thông báo, đơn hàng): bật riêng `refetchOnWindowFocus: true` cho đúng query đó (hoặc dùng SSE / WebSocket).
+2. **Phân biệt Cold Start với API chậm thật:**
+   - Lượt gọi đầu tiên sau khi khởi động Backend (EF Core build model, mở SQL Connection Pool, JIT compile) thường chậm hơn 5–10 lần so với các lượt sau. Khi đo hiệu năng thật, luôn chạy warm-up 1–2 lượt rồi mới đánh giá độ trễ ổn định.
+3. **Phân biệt dung lượng file Dev vs Production (Vite / Next.js):**
+   - Ở chế độ `vite dev`, các file trong `/node_modules/.vite/deps/*.js` chưa nén và chưa tách chunk nên nặng vài MB là bình thường. Khi build Production cần bật tách chunk (`manualChunks` / `React.lazy`) và nén `gzip`/`brotli` trên server/CDN.
+4. **Dùng đúng công cụ cho đúng bệnh Database:**
+   - **Lỗi N+1 (1 API bắn hàng chục câu SQL giống nhau):** bắt bằng **Local Live Stream** + `DbCommandInterceptor` / ORM logger, sửa bằng `.Include()` / `JOIN` / batch `WHERE id IN (...)`.
+   - **1 câu SQL đơn nhưng chạy chậm (Full Table Scan):** xuất **Execution Plan** (`.sqlplan` ở SQL Server, `EXPLAIN FORMAT=JSON` ở PostgreSQL/MySQL) thả vào **Tab 3 NetLens** để soi `Table Scan` / `Clustered Index Scan` / `Seq Scan` rồi đánh đúng `INDEX`.

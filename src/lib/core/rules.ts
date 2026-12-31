@@ -206,6 +206,19 @@ function getRowMismatchRatio(estRows: number, actualRows: number): number | null
   return Math.max(actualRows / estRows, estRows / actualRows);
 }
 
+const FULL_TABLE_SCAN_TYPES = new Set([
+  'seq scan',
+  'parallel seq scan',
+  'table scan',
+  'clustered index scan',
+  'full table scan (all)',
+  'full index scan (index)',
+]);
+
+function isFullTableScanNode(nodeType: string): boolean {
+  return FULL_TABLE_SCAN_TYPES.has(nodeType.trim().toLowerCase());
+}
+
 function detectExplainBottlenecks(plan: PlanNode): Finding[] {
   const findings: Finding[] = [];
   const rootTimeMs = plan.actualTimeMs;
@@ -217,7 +230,7 @@ function detectExplainBottlenecks(plan: PlanNode): Finding[] {
     const rowsRemoved = node.rowsRemoved ?? 0;
 
     if (
-      (node.nodeType === 'Seq Scan' || node.nodeType === 'Parallel Seq Scan') &&
+      isFullTableScanNode(node.nodeType) &&
       rootTimeMs > 0 &&
       node.actualTimeMs / rootTimeMs >= RULES_CONFIG.seqScanMinTimeRatio &&
       rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved
@@ -228,7 +241,7 @@ function detectExplainBottlenecks(plan: PlanNode): Finding[] {
         ruleId: 'SEQ_SCAN_HEAVY',
         severity: 'critical',
         target,
-        summary: `Sequential scan took ${Math.round(node.actualTimeMs)}ms (${sharePct}% of total) and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
+        summary: `Full table scan (${node.nodeType}) took ${Math.round(node.actualTimeMs)}ms (${sharePct}% of total) and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
         metrics: {
           actualTimeMs: Math.round(node.actualTimeMs),
           totalTimeMs: Math.round(rootTimeMs),
