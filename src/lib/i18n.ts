@@ -8,6 +8,10 @@ export interface Dictionary {
   tagline: string;
   localBadge: string;
   privacyPill: string;
+  modes: {
+    public: string;
+    live: string;
+  };
   tabs: {
     import: string;
     waterfall: string;
@@ -96,6 +100,8 @@ export interface Dictionary {
       noTiming: string;
       findingsHeading: string;
       noFindings: string;
+      sqlHeading: string;
+      sqlTimes: (count: number) => string;
       headersHeading: string;
       noHeaders: string;
       showHeaders: (count: number) => string;
@@ -209,6 +215,60 @@ export interface Dictionary {
     deleteForbidden: string;
     deleteError: string;
   };
+  live: {
+    heading: string;
+    subtitle: string;
+    endpointLabel: string;
+    status: {
+      connected: string;
+      disconnected: string;
+      paused: string;
+      hostedDemo: string;
+    };
+    actions: {
+      pause: string;
+      resume: string;
+      clear: string;
+      simulate: string;
+      simulating: string;
+    };
+    hostedBannerTitle: string;
+    hostedBannerBody: string;
+    offlineBannerTitle: string;
+    offlineBannerBody: string;
+    localStepsTitle: string;
+    copyCmd: string;
+    tableTitle: string;
+    eventsCount: (count: number, max: number) => string;
+    searchPlaceholder: string;
+    filters: {
+      all: string;
+      issues: string;
+      nPlusOne: string;
+    };
+    columns: {
+      time: string;
+      method: string;
+      route: string;
+      duration: string;
+      sql: string;
+      issue: string;
+      status: string;
+    };
+    emptyTitle: string;
+    emptyBody: string;
+    emptyPausedBody: string;
+    noMatches: string;
+    issueLabels: {
+      nPlusOne: (sqlCount: number) => string;
+      duplicate: string;
+      heavy: string;
+      slow: string;
+      serverError: string;
+      ok: string;
+    };
+    redactedHint: (count: number) => string;
+  };
   errors: Record<ParseError['code'], string>;
 }
 
@@ -216,6 +276,10 @@ const en: Dictionary = {
   tagline: 'Local-First HAR & SQL Observability',
   localBadge: 'Local-First',
   privacyPill: '0 bytes uploaded • Runs in Web Worker',
+  modes: {
+    public: 'Public Analyzer',
+    live: 'Local Live Stream',
+  },
   tabs: {
     import: 'Import & Privacy Shield',
     waterfall: 'Trace Waterfall',
@@ -326,6 +390,8 @@ const en: Dictionary = {
       noTiming: 'No phase-level timing recorded.',
       findingsHeading: 'Rule Engine Findings',
       noFindings: 'No bottleneck rule triggered. Request looks healthy.',
+      sqlHeading: 'Normalized SQL Spans',
+      sqlTimes: (count) => `${count}×`,
       headersHeading: 'Sanitized Headers',
       noHeaders: 'No headers captured for this span.',
       showHeaders: (count) => `Show ${count} sanitized headers`,
@@ -456,6 +522,64 @@ const en: Dictionary = {
     deleteForbidden: 'Invalid delete key (HTTP 403 Forbidden).',
     deleteError: 'Could not delete snapshot. Please try again.',
   },
+  live: {
+    heading: 'Local Live Stream',
+    subtitle:
+      'Inspect real-time HTTP requests and SQL N+1 patterns from your local dev server (RAM ring buffer of 200 events).',
+    endpointLabel: 'Ingest Endpoint',
+    status: {
+      connected: 'Connected • Polling 1.5s',
+      disconnected: 'Collector offline • Checking localhost (1.5s)',
+      paused: 'Stream paused',
+      hostedDemo: 'Hosted Demo Mode • Localhost polling disabled',
+    },
+    actions: {
+      pause: 'Pause Stream',
+      resume: 'Resume Stream',
+      clear: 'Clear Feed',
+      simulate: 'Simulate Live Request',
+      simulating: 'Sending...',
+    },
+    hostedBannerTitle: 'Running on HTTPS (Demo Mode)',
+    hostedBannerBody:
+      'Browsers block HTTPS pages from polling http://127.0.0.1:3001 (Mixed Content / CORS). Click "Simulate Live Request" to test the deterministic engine here, or run NetLens locally for real-time capture:',
+    offlineBannerTitle: 'Local Collector is not running yet',
+    offlineBannerBody:
+      'Start the standalone collector in a terminal to stream live traffic from your dev backend, or click "Simulate Live Request" to preview locally right away:',
+    localStepsTitle: 'Start locally in 2 commands',
+    copyCmd: 'Copy',
+    tableTitle: 'Live Request Stream',
+    eventsCount: (count, max) => `${count} / ${max} events`,
+    searchPlaceholder: 'Search method or route...',
+    filters: {
+      all: 'All',
+      issues: 'Issues',
+      nPlusOne: 'N+1 SQL',
+    },
+    columns: {
+      time: 'Time',
+      method: 'Method',
+      route: 'Route',
+      duration: 'Duration',
+      sql: 'SQL',
+      issue: 'Issue',
+      status: 'Status',
+    },
+    emptyTitle: 'No live events captured yet',
+    emptyBody:
+      'Click "Simulate Live Request" or send a POST request to http://127.0.0.1:3001/api/ingest.',
+    emptyPausedBody: 'Resume the stream to continue receiving live events.',
+    noMatches: 'No live events match the current filter or search.',
+    issueLabels: {
+      nPlusOne: (sqlCount) => `N+1 (${sqlCount} SQL)`,
+      duplicate: 'Duplicate',
+      heavy: 'Heavy Payload',
+      slow: 'Slow TTFB',
+      serverError: '5xx Error',
+      ok: 'Healthy',
+    },
+    redactedHint: (count) => `${count} secret${count === 1 ? '' : 's'} redacted`,
+  },
   errors: {
     EMPTY_INPUT: 'The file is empty or contains no network entries.',
     INVALID_JSON: 'The file is not valid JSON.',
@@ -468,6 +592,10 @@ const vi: Dictionary = {
   tagline: 'Phân tích HAR & SQL ưu tiên cục bộ',
   localBadge: 'Local-First',
   privacyPill: '0 byte gửi lên mạng • Chạy trong Web Worker',
+  modes: {
+    public: 'Phân tích File',
+    live: 'Live Stream Cục bộ',
+  },
   tabs: {
     import: 'Nạp file & Lá chắn bảo mật',
     waterfall: 'Biểu đồ Waterfall',
@@ -577,6 +705,8 @@ const vi: Dictionary = {
       noTiming: 'Không có số liệu timing chi tiết.',
       findingsHeading: 'Phát hiện từ Rule Engine',
       noFindings: 'Không kích hoạt luật lỗi nào. Request hoạt động ổn.',
+      sqlHeading: 'Truy vấn SQL đã chuẩn hóa',
+      sqlTimes: (count) => `${count} lần`,
       headersHeading: 'Headers đã che bí mật',
       noHeaders: 'Không có header nào cho request này.',
       showHeaders: (count) => `Xem ${count} header đã che`,
@@ -706,6 +836,64 @@ const vi: Dictionary = {
       'Bản chụp đã bị xóa khỏi PostgreSQL và đường dẫn này không còn truy cập được nữa.',
     deleteForbidden: 'Sai mã xóa (HTTP 403 Forbidden).',
     deleteError: 'Không thể xóa bản chụp. Vui lòng thử lại.',
+  },
+  live: {
+    heading: 'Local Live Stream',
+    subtitle:
+      'Theo dõi trực tiếp request HTTP và lỗi SQL N+1 từ server dev trên máy cá nhân (bộ đệm RAM 200 sự kiện).',
+    endpointLabel: 'Cổng nhận Log',
+    status: {
+      connected: 'Đã kết nối • Polling 1.5s',
+      disconnected: 'Chưa bật Collector • Đang kiểm tra localhost (1.5s)',
+      paused: 'Đã tạm dừng',
+      hostedDemo: 'Chế độ Demo (HTTPS) • Tắt gọi localhost',
+    },
+    actions: {
+      pause: 'Tạm dừng',
+      resume: 'Tiếp tục',
+      clear: 'Xóa luồng',
+      simulate: 'Giả lập Request',
+      simulating: 'Đang gửi...',
+    },
+    hostedBannerTitle: 'Đang chạy trên bản HTTPS (Chế độ Demo)',
+    hostedBannerBody:
+      'Trình duyệt chặn trang HTTPS gọi về http://127.0.0.1:3001 (Mixed Content / CORS). Bấm "Giả lập Request" để thử ngay Rule Engine tại đây, hoặc chạy NetLens ở máy local để bắt log thật:',
+    offlineBannerTitle: 'Local Collector chưa được khởi chạy',
+    offlineBannerBody:
+      'Bật máy chủ Collector trong terminal để nhận request thật từ backend dev, hoặc bấm "Giả lập Request" để xem thử luồng phân tích ngay:',
+    localStepsTitle: 'Chạy cục bộ với 2 lệnh',
+    copyCmd: 'Sao chép',
+    tableTitle: 'Luồng Request trực tiếp',
+    eventsCount: (count, max) => `${count} / ${max} sự kiện`,
+    searchPlaceholder: 'Tìm method hoặc route...',
+    filters: {
+      all: 'Tất cả',
+      issues: 'Có lỗi',
+      nPlusOne: 'N+1 SQL',
+    },
+    columns: {
+      time: 'Thời gian',
+      method: 'Method',
+      route: 'Route',
+      duration: 'Độ trễ',
+      sql: 'SQL',
+      issue: 'Cảnh báo',
+      status: 'HTTP',
+    },
+    emptyTitle: 'Chưa có sự kiện live nào',
+    emptyBody:
+      'Bấm "Giả lập Request" hoặc gửi POST tới http://127.0.0.1:3001/api/ingest.',
+    emptyPausedBody: 'Bấm Tiếp tục để nhận lại sự kiện mới.',
+    noMatches: 'Không có sự kiện nào khớp bộ lọc hoặc từ khóa.',
+    issueLabels: {
+      nPlusOne: (sqlCount) => `N+1 (${sqlCount} SQL)`,
+      duplicate: 'Gọi trùng',
+      heavy: 'Payload nặng',
+      slow: 'TTFB chậm',
+      serverError: 'Lỗi 5xx',
+      ok: 'Ổn',
+    },
+    redactedHint: (count) => `Đã che ${count} bí mật`,
   },
   errors: {
     EMPTY_INPUT: 'File trống hoặc không có request nào trong log.entries.',

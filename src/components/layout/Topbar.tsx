@@ -5,11 +5,14 @@ import { Activity, GitFork, Globe2, Share2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import type { Dictionary, Locale } from '@/lib/i18n';
 
+export type WorkspaceMode = 'public' | 'live';
 export type AnalyzerTab = 'import' | 'waterfall' | 'sql';
 
 interface TopbarProps {
   locale: Locale;
   onToggleLocale: () => void;
+  mode: WorkspaceMode;
+  onSelectMode: (mode: WorkspaceMode) => void;
   activeTab: AnalyzerTab;
   onSelectTab: (tab: AnalyzerTab) => void;
   requestCount?: number;
@@ -22,6 +25,8 @@ interface TopbarProps {
 export function Topbar({
   locale,
   onToggleLocale,
+  mode,
+  onSelectMode,
   activeTab,
   onSelectTab,
   requestCount = 0,
@@ -52,12 +57,47 @@ export function Topbar({
           </Badge>
         </div>
 
+        <div
+          role="group"
+          aria-label="Workspace mode"
+          className="flex items-center rounded-lg border border-line bg-[#121216] p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={mode === 'public'}
+            onClick={() => onSelectMode('public')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              mode === 'public'
+                ? 'bg-[#24242b] text-white shadow-sm'
+                : 'text-muted hover:text-zinc-200'
+            }`}
+          >
+            <Globe2
+              className={`size-3.5 ${mode === 'public' ? 'text-blue-300' : ''}`}
+            />
+            {dict.modes.public}
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'live'}
+            onClick={() => onSelectMode('live')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              mode === 'live'
+                ? 'bg-[#24242b] text-white shadow-sm'
+                : 'text-muted hover:text-zinc-200'
+            }`}
+          >
+            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d39995]" />
+            {dict.modes.live}
+          </button>
+        </div>
+
         <div className="flex items-center gap-2.5">
-          <Badge tone="emerald" className="hidden md:inline-flex">
+          <Badge tone="emerald" className="hidden lg:inline-flex">
             {dict.privacyPill}
           </Badge>
 
-          {canShare && onOpenShare && (
+          {mode === 'public' && canShare && onOpenShare && (
             <button
               type="button"
               onClick={onOpenShare}
@@ -80,54 +120,56 @@ export function Topbar({
         </div>
       </div>
 
-      <nav
-        aria-label="Analyzer views"
-        role="tablist"
-        className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 pb-2 sm:px-6"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'import'}
-          onClick={() => onSelectTab('import')}
-          className={tabClass(activeTab === 'import')}
+      {mode === 'public' && (
+        <nav
+          aria-label="Analyzer views"
+          role="tablist"
+          className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 pb-2 sm:px-6"
         >
-          <ShieldCheck className="size-3.5" />
-          {dict.tabs.import}
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'import'}
+            onClick={() => onSelectTab('import')}
+            className={tabClass(activeTab === 'import')}
+          >
+            <ShieldCheck className="size-3.5" />
+            {dict.tabs.import}
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'waterfall'}
-          onClick={() => onSelectTab('waterfall')}
-          className={tabClass(activeTab === 'waterfall')}
-        >
-          <Activity className="size-3.5" />
-          {dict.tabs.waterfall}
-          {requestCount > 0 && (
-            <Badge tone="blue" className="text-[10px]">
-              {requestCount}
-            </Badge>
-          )}
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'waterfall'}
+            onClick={() => onSelectTab('waterfall')}
+            className={tabClass(activeTab === 'waterfall')}
+          >
+            <Activity className="size-3.5" />
+            {dict.tabs.waterfall}
+            {requestCount > 0 && (
+              <Badge tone="blue" className="text-[10px]">
+                {requestCount}
+              </Badge>
+            )}
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'sql'}
-          onClick={() => onSelectTab('sql')}
-          className={tabClass(activeTab === 'sql')}
-        >
-          <GitFork className="size-3.5" />
-          {dict.tabs.sql}
-          {hasSqlPlan && (
-            <Badge tone="emerald" className="text-[10px]">
-              SQL
-            </Badge>
-          )}
-        </button>
-      </nav>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'sql'}
+            onClick={() => onSelectTab('sql')}
+            className={tabClass(activeTab === 'sql')}
+          >
+            <GitFork className="size-3.5" />
+            {dict.tabs.sql}
+            {hasSqlPlan && (
+              <Badge tone="emerald" className="text-[10px]">
+                SQL
+              </Badge>
+            )}
+          </button>
+        </nav>
+      )}
     </header>
   );
 }
