@@ -175,6 +175,7 @@ export default function HomePage() {
             onTogglePause={() => live.setPaused((prev) => !prev)}
             onClear={() => void live.clear()}
             onSimulate={() => void live.simulate()}
+            locale={locale}
             dict={dict}
           />
         )}

@@ -17,13 +17,15 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { SpanInspector } from '@/components/waterfall/SpanInspector';
 import { formatDuration } from '@/components/waterfall/helpers';
 import type { LiveConnectionStatus } from '@/hooks/useLiveStream';
-import type { Dictionary } from '@/lib/i18n';
+import type { Dictionary, Locale } from '@/lib/i18n';
 import {
   COLLECTOR_BASE_URL,
   type LiveStreamEvent,
   formatEventTime,
   toEnrichedSpan,
 } from '@/lib/live-stream';
+
+import { QuickConnectPanel } from './QuickConnectPanel';
 
 type LiveFilter = 'all' | 'issues' | 'n_plus_one';
 
@@ -36,6 +38,7 @@ interface LiveStreamViewProps {
   onTogglePause: () => void;
   onClear: () => void;
   onSimulate: () => void;
+  locale: Locale;
   dict: Dictionary;
 }
 
@@ -73,6 +76,7 @@ export function LiveStreamView({
   onTogglePause,
   onClear,
   onSimulate,
+  locale,
   dict,
 }: LiveStreamViewProps) {
   const [filter, setFilter] = useState<LiveFilter>('all');
@@ -234,6 +238,8 @@ export function LiveStreamView({
           </p>
         </section>
       )}
+
+      <QuickConnectPanel dict={dict} locale={locale} />
 
       <div
         className={`grid items-start gap-4 ${
