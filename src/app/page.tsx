@@ -14,6 +14,7 @@ import { useAiDiagnosis } from '@/hooks/useAiDiagnosis';
 import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
 import { useLocale } from '@/hooks/useLocale';
 import { useSqlExplain } from '@/hooks/useSqlExplain';
+import { DEFAULT_REDACTION_RULES, redactTrace } from '@/lib/core/redactor';
 import type { RedactionRules, TraceSpan } from '@/lib/core/types';
 import { DICTIONARIES } from '@/lib/i18n';
 
@@ -89,16 +90,24 @@ export default function HomePage() {
     }
 
     if (worker.status === 'success' && worker.data && worker.data.spans.length > 0) {
+      const allRulesEnabled = Object.values(worker.rules).every(Boolean);
+      const enforced = allRulesEnabled
+        ? null
+        : redactTrace(worker.data.spans, DEFAULT_REDACTION_RULES);
+      const safeSpans = enforced ? enforced.sanitized : worker.data.spans;
+      const totalRedactedCount =
+        worker.data.redactedCount + (enforced?.redactedCount ?? 0);
+
       return {
         kind: 'har',
         defaultTitle: worker.fileName ?? 'trace-snapshot.har',
         summaryStats: {
           totalDurationMs: harDurationMs,
-          requestCount: worker.data.spans.length,
+          requestCount: safeSpans.length,
           flaggedCount: worker.data.findings.length,
-          redactedCount: worker.data.redactedCount,
+          redactedCount: totalRedactedCount,
         },
-        payload: { kind: 'har', spans: worker.data.spans },
+        payload: { kind: 'har', spans: safeSpans },
         aiResult: harAi.diagnosis,
       };
     }
@@ -127,6 +136,7 @@ export default function HomePage() {
     sqlAi.diagnosis,
     worker.data,
     worker.fileName,
+    worker.rules,
     worker.status,
   ]);
 

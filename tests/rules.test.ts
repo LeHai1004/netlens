@@ -286,4 +286,38 @@ describe('runRules', () => {
       }),
     ]);
   });
+
+  it('detects SEQ_SCAN_HEAVY for Parallel Seq Scan nodes as well', () => {
+    const parallelPlan: PlanNode = {
+      id: 'p-root',
+      nodeType: 'Gather',
+      actualTimeMs: 900,
+      estRows: 1000,
+      actualRows: 1000,
+      bufferHits: 100,
+      diskReads: 0,
+      children: [
+        {
+          id: 'p-scan',
+          nodeType: 'Parallel Seq Scan',
+          relation: 'orders',
+          actualTimeMs: 700,
+          estRows: 1000,
+          actualRows: 1000,
+          rowsRemoved: 50000,
+          bufferHits: 50,
+          diskReads: 20,
+          children: [],
+        },
+      ],
+    };
+
+    expect(runRules([], parallelPlan)).toEqual([
+      expect.objectContaining({
+        ruleId: 'SEQ_SCAN_HEAVY',
+        severity: 'critical',
+        target: 'Parallel Seq Scan on orders',
+      }),
+    ]);
+  });
 });

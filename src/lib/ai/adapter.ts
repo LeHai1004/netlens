@@ -115,10 +115,13 @@ async function callProvider(
   const model = config.model ?? DEFAULT_MODELS[config.provider];
 
   if (config.provider === 'gemini') {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const response = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.apiKey,
+      },
       signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },

@@ -20,17 +20,40 @@ interface RouteContextParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteContextParams) {
+export async function GET(request: Request, { params }: RouteContextParams) {
   const { id } = await params;
   if (!isValidSnapshotId(id)) {
     return jsonError(404, 'NOT_FOUND', 'Snapshot not found.');
+  }
+
+  const clientIp = getClientIp(request);
+  let rateLimit;
+  try {
+    rateLimit = await checkRateLimit('snapshotsRead', clientIp);
+  } catch {
+    return jsonError(
+      503,
+      'SERVER_NOT_CONFIGURED',
+      'Rate limiter service is temporarily unavailable.'
+    );
+  }
+
+  const rlHeaders = buildRateLimitHeaders(rateLimit);
+  if (!rateLimit.allowed) {
+    return jsonError(
+      429,
+      'RATE_LIMITED',
+      'Too many snapshot read requests. Please wait a moment and try again.',
+      rlHeaders
+    );
   }
 
   if (!isDatabaseConfigured()) {
     return jsonError(
       503,
       'SERVER_NOT_CONFIGURED',
-      'Snapshot storage service is not configured on this server.'
+      'Snapshot storage service is not configured on this server.',
+      rlHeaders
     );
   }
 
@@ -53,21 +76,35 @@ export async function GET(_request: Request, { params }: RouteContextParams) {
 
     const row = rows[0];
     if (!row) {
-      return jsonError(404, 'NOT_FOUND', 'Snapshot not found or has expired.');
+      return jsonError(
+        404,
+        'NOT_FOUND',
+        'Snapshot not found or has expired.',
+        rlHeaders
+      );
     }
 
-    return jsonOk({
-      id: row.id,
-      kind: row.kind,
-      title: row.title,
-      summaryStats: row.summaryStats,
-      payload: row.payloadJson,
-      aiResult: row.aiResult ?? null,
-      createdAt: row.createdAt.toISOString(),
-      expiresAt: row.expiresAt.toISOString(),
-    });
+    return jsonOk(
+      {
+        id: row.id,
+        kind: row.kind,
+        title: row.title,
+        summaryStats: row.summaryStats,
+        payload: row.payloadJson,
+        aiResult: row.aiResult ?? null,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+      },
+      200,
+      rlHeaders
+    );
   } catch {
-    return jsonError(500, 'INTERNAL_ERROR', 'Failed to fetch snapshot.');
+    return jsonError(
+      500,
+      'INTERNAL_ERROR',
+      'Failed to fetch snapshot.',
+      rlHeaders
+    );
   }
 }
 

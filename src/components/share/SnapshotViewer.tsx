@@ -67,6 +67,10 @@ export function SnapshotViewer() {
   const params = useParams<{ id: string }>();
   const snapshotId = typeof params?.id === 'string' ? params.id : '';
 
+  return <SnapshotViewerContent key={snapshotId} snapshotId={snapshotId} />;
+}
+
+function SnapshotViewerContent({ snapshotId }: { snapshotId: string }) {
   const { locale, toggleLocale } = useLocale();
   const [view, setView] = useState<ViewState>(() =>
     snapshotId ? { kind: 'loading' } : { kind: 'not_found' }

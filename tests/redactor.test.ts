@@ -124,6 +124,27 @@ describe('redactTrace', () => {
     });
   });
 
+  it('redacts sensitive query params in URL headers (referer/location) and proxy-authorization', () => {
+    const spans = [
+      makeSpan({
+        headers: {
+          referer:
+            'https://shop.example.com/checkout?token=secret_ref_123&page=2',
+          'proxy-authorization': `Bearer ${FAKE_JWT}`,
+        },
+      }),
+    ];
+
+    const result = redactTrace(spans, DEFAULT_REDACTION_RULES);
+
+    expect(result.redactedCount).toBe(2);
+    expect(result.sanitized[0].headers).toEqual({
+      referer:
+        'https://shop.example.com/checkout?token=<REDACTED_QUERY>&page=2',
+      'proxy-authorization': '<REDACTED_JWT>',
+    });
+  });
+
   it('redacts sensitive query params while preserving harmless params and redacting PII in URL values', () => {
     const spans = [
       makeSpan({
