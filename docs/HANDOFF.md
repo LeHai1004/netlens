@@ -35,9 +35,13 @@
   - Fix `[Low]` đổi Gemini API key sang header `x-goog-api-key` (`src/lib/ai/adapter.ts`), khớp thêm `Parallel Seq Scan` cho `SEQ_SCAN_HEAVY` (`src/lib/core/rules.ts`), bọc `key={snapshotId}` cho `SnapshotViewer.tsx` để reset state sạch khi đổi ID.
   - Bổ sung 4 test hồi quy mới (`tests/redactor.test.ts`, `tests/db-helpers.test.ts`, `tests/api-snapshots.test.ts`, `tests/ai-adapter.test.ts`, `tests/rules.test.ts`) → `73/73` tests pass.
 - **Sổ tay, GitHub & Vercel Production:** Đã tạo `docs/99-ghi-chu/kinh-nghiem-va-cai-dat.md`. Repo GitHub `https://github.com/LeHai1004/netlens` đã đẩy `develop` (mốc Bước 15 `b5a329d`) và `main` (mốc release Phase 3 Public MVP `862e116`). Bản **Public MVP (Phase 1–3: Import/Redaction, Waterfall, SQL EXPLAIN Tree, AI Diagnosis, Share `/s/[id]` + Neon PostgreSQL)** đã đẩy lên Vercel Production tại `https://netlens-three.vercel.app`.
+- **Bước 16 hoàn tất (đã commit trên `feat/step-16-collector` & merge về `develop`):**
+  - Tạo đặc tả `docs/specs/collector-spec.md`, `collector/server.ts` (Node v24 thuần với `node:http`, 0 dependency mới, bind loopback `127.0.0.1:3001`, RAM ring buffer FIFO 200 event, 4 endpoints `POST /api/ingest`, `GET /api/events`, `DELETE /api/events`, `GET /health`), `collector/tsconfig.json` (typecheck độc lập với `erasableSyntaxOnly: true`), thêm scripts `collector` & `typecheck:collector` vào `package.json`, loại `tests/collector.test.ts` khỏi `tsconfig.json` gốc, và viết 10 unit/handler tests trong `tests/collector.test.ts`.
+  - Đã gọi subagent Reviewer độc lập (`research`) và fix sạch 2 `[High]` (chặn DNS rebinding qua `Host` header, format `[::1]` cho IPv6 loopback), 3 `[Medium]` (giới hạn biên `timestamp`, đóng kết nối `Connection: close` + `destroy()` trên `413`, shallow-copy `sqlSpans: []` cho `DUPLICATE_CALL` + ID duy nhất) và 4 `[Low]` (media type `application/json` chặt, chặn `Origin` rỗng + luôn gắn `Vary: Origin`, `realpathSync`, graceful shutdown `closeIdleConnections` + báo lỗi `EADDRINUSE`).
+  - Đã verify chạy thật process `node collector/server.ts` qua HTTP thật (`/health` → `ok`, `/api/ingest` → che `?token=<REDACTED_QUERY>`, `/api/events` → `1`, `DELETE /api/events` → `1`).
 
 ## Đang sửa dở
-- Đã hoàn tất **Phase 3 (Bước 1–15)** + đợt hardening sau review độc lập (đã merge vào `develop` & `main`). Sẵn sàng sang **Phase 4 (Bước 16 — Local Collector)**. Chưa đụng vào `docs/references/figma-ui/`.
+- Bước 16 đã merge xong về `develop`. Sẵn sàng chốt spec & triển khai **Bước 17 (UI Local Live Stream)**. Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -46,14 +50,23 @@
   - Bước 13 đã tự rà soát theo checklist bảo mật 5 lớp của NetLens (`docs/specs/api-spec.md`, không cần cài `cloudflare/security-audit-skill`).
   - Upstash Redis trên Vercel hiện để trống (tự dùng fallback RAM trong `src/lib/db/redis.ts`), có thể bổ sung sau nếu cần rate-limit đồng bộ nhiều instance.
   - Chuỗi `DATABASE_URL` Neon cho driver `postgres` bỏ `&channel_binding=require`, chỉ giữ đến `?sslmode=require`.
+- **Kế hoạch nâng cấp Bước 20 (đã chốt với user để giữ cho phiên sau):**
+  - Dựng **Landing Page** ngầu (tham khảo phong cách `Pilune`) tại `/` và chuyển Web Analyzer sang `/app` (giữ nguyên `/s/[id]`), có nút **Launch Web App** & nút **Download Desktop** trỏ tới GitHub Releases.
+  - Đổi **Favicon** + **OpenGraph image** thương hiệu NetLens.
+  - Bổ sung bộ file chuẩn GitHub Open-Source ở root: `README.md` + `README.vi.md` (badges GitHub Actions CI + shields.io + video/GIF demo), `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`.
+  - Đóng gói bản Desktop (**Tauri** ưu tiên gọn nhẹ nhúng luôn Local Collector, hoặc **Electron**) phát hành file cài trên **GitHub Releases** (kèm `SHA256SUMS` / tag `v1.0.0`).
 - **Encoding & CLI:** UTF-8 KHÔNG BOM; lệnh trên Windows PowerShell dùng `npm.cmd` / `npx.cmd`.
 
 ## Lệnh test gần nhất
 - `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `11 passed (11)` (`73 passed (73)`: `tests/har-parser.test.ts` 8, `tests/redactor.test.ts` 10, `tests/explain-parser.test.ts` 5, `tests/rules.test.ts` 10, `tests/analyze-worker.test.ts` 4, `tests/summarize.test.ts` 5, `tests/ai-adapter.test.ts` 8, `tests/db-helpers.test.ts` 6, `tests/api-analyze.test.ts` 7, `tests/api-snapshots.test.ts` 9, `tests/smoke.test.ts` 1).
-- `npm.cmd run build` -> exit `0` (build sạch `/`, `/api/analyze`, `/api/snapshots`, `/api/snapshots/[id]`, `/s/[id]` Partial Prerender).
+- `npm.cmd run typecheck:collector` -> exit `0`.
+- `npx.cmd vitest run` -> exit `0`, `12 passed (12)` (`83 passed (83)`: bổ sung `tests/collector.test.ts` 10 tests mới).
+- `npm.cmd run build` -> exit `0` (build sạch `/`, `/api/analyze`, `/api/snapshots`, `/api/snapshots/[id]`, `/s/[id]` Partial Prerender; `collector/` tách hoàn toàn khỏi Vercel bundle).
+- E2E smoke test `node collector/server.ts` trên `127.0.0.1:3016` -> `LIVE_E2E_OK ok /live?token=<REDACTED_QUERY> 1 1`.
 
 ## Bước tiếp theo
-1. **Bước 16 (Phase 4 — tách nhánh `feat/step-16-collector` từ `develop`):** Dựng `collector/server.ts` chạy riêng local (`localhost:3001`, `POST /api/ingest`, `GET /api/events`, ring buffer 200 dòng, không deploy Vercel).
-2. **Bước 17:** Dựng UI Local Live Stream (polling 1.5s, demo mode trên Vercel hướng dẫn chạy local).
+1. **Bước 17 (Phase 4 — tách nhánh `feat/step-17-live-stream` từ `develop`):** Dựng UI Local Live Stream (polling `GET http://localhost:3001/api/events` mỗi 1.5s khi mở ở `localhost`, chế độ Demo + hướng dẫn chạy local trên Vercel để tránh CORS/Mixed Content).
+2. **Bước 18:** Viết snippet middleware dev (Next.js, Flask, ASP.NET) để gửi log & SQL hooks vào Collector.
+3. **Bước 19:** Kiểm thử biên toàn diện (checklist bảo mật, Redactor, Parser, Rule Engine, Snapshot, Collector).
+4. **Bước 20:** Chốt sản phẩm & Portfolio (Landing page `/`, Web App `/app`, Favicon/OG, bộ file GitHub open-source chuẩn, đóng gói Desktop lên GitHub Releases + Video/GIF demo).
