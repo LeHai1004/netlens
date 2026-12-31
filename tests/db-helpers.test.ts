@@ -4,6 +4,7 @@ import {
   RATE_LIMIT_POLICIES,
   checkMemoryRateLimit,
   checkRateLimit,
+  getMemoryRateLimiterSize,
   resetMemoryRateLimiter,
 } from '../src/lib/db/redis';
 import { snapshots } from '../src/lib/db/schema';
@@ -93,5 +94,20 @@ describe('rate limiter (memory fallback)', () => {
     const res = await checkRateLimit('snapshots', '10.0.0.1');
     expect(res.allowed).toBe(true);
     expect(res.backend).toBe('memory');
+  });
+
+  it('prunes expired keys from memoryStore so map size stays bounded', () => {
+    const start = 2_000_000;
+    for (let i = 0; i < 120; i += 1) {
+      checkMemoryRateLimit('snapshotsRead', `ip-${i}`, start);
+    }
+    expect(getMemoryRateLimiterSize()).toBe(120);
+
+    // Advance past the 1-minute window and trigger periodic prune
+    const later = start + RATE_LIMIT_POLICIES.snapshotsRead.windowMs + 5_000;
+    for (let i = 0; i < 100; i += 1) {
+      checkMemoryRateLimit('snapshotsRead', 'fresh-ip', later);
+    }
+    expect(getMemoryRateLimiterSize()).toBe(1);
   });
 });

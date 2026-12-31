@@ -217,7 +217,7 @@ function detectExplainBottlenecks(plan: PlanNode): Finding[] {
     const rowsRemoved = node.rowsRemoved ?? 0;
 
     if (
-      node.nodeType === 'Seq Scan' &&
+      (node.nodeType === 'Seq Scan' || node.nodeType === 'Parallel Seq Scan') &&
       rootTimeMs > 0 &&
       node.actualTimeMs / rootTimeMs >= RULES_CONFIG.seqScanMinTimeRatio &&
       rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved

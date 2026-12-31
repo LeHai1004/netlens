@@ -104,6 +104,13 @@ describe('analyzeWithAI', () => {
       expect(aiDiagnosisSchema.safeParse(res.data).success).toBe(true);
       expect(res.data.codeSnippet).toContain('CREATE INDEX');
     }
+
+    const [calledUrl, calledInit] = (fetchMock as unknown as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [string, RequestInit];
+    expect(calledUrl).not.toContain('key=');
+    expect(calledInit.headers).toMatchObject({
+      'x-goog-api-key': 'test-key',
+    });
   });
 
   it('supports Groq and OpenRouter OpenAI-compatible responses', async () => {

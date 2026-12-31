@@ -102,7 +102,11 @@ function redactHeaderValue(
 
   const normalizedName = headerName.trim().toLowerCase();
 
-  if (rules.jwtBearer && normalizedName === 'authorization') {
+  if (
+    rules.jwtBearer &&
+    (normalizedName === 'authorization' ||
+      normalizedName === 'proxy-authorization')
+  ) {
     if (value === '<REDACTED_JWT>') {
       return { value, matchedRule: null };
     }
@@ -127,6 +131,10 @@ function redactHeaderValue(
       return { value, matchedRule: null };
     }
     return { value: '<REDACTED_API_KEY>', matchedRule: 'apiKeys' };
+  }
+
+  if (value.includes('?') && value.includes('=')) {
+    return redactRoute(value, rules);
   }
 
   return redactTextContent(value, rules);

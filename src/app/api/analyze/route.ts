@@ -12,11 +12,6 @@ import {
 import { ANALYZE_MAX_BYTES, analyzeRequestSchema } from '@/lib/validation';
 
 export async function POST(request: Request) {
-  const bodyResult = await readJsonBodyWithLimit(request, ANALYZE_MAX_BYTES);
-  if (!bodyResult.ok) {
-    return jsonError(bodyResult.status, bodyResult.code, bodyResult.message);
-  }
-
   const clientIp = getClientIp(request);
   let rateLimit;
   try {
@@ -35,6 +30,16 @@ export async function POST(request: Request) {
       429,
       'RATE_LIMITED',
       'Too many analyze requests. Please wait a moment and try again.',
+      rlHeaders
+    );
+  }
+
+  const bodyResult = await readJsonBodyWithLimit(request, ANALYZE_MAX_BYTES);
+  if (!bodyResult.ok) {
+    return jsonError(
+      bodyResult.status,
+      bodyResult.code,
+      bodyResult.message,
       rlHeaders
     );
   }
