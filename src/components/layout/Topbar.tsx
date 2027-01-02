@@ -3,6 +3,7 @@
 import { Activity, GitFork, Globe2, Share2, ShieldCheck } from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
+import { NetLensLogo } from '@/components/ui/NetLensLogo';
 import type { Dictionary, Locale } from '@/lib/i18n';
 
 export type WorkspaceMode = 'public' | 'live';
@@ -46,9 +47,7 @@ export function Topbar({
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-lg border border-blue-400/30 bg-[#132448] text-blue-300 shadow-[0_0_18px_#3b82f626]">
-            <ShieldCheck className="size-4" />
-          </span>
+          <NetLensLogo className="size-8 shrink-0 drop-shadow-[0_0_12px_rgba(59,130,246,0.28)]" />
           <span className="text-lg font-bold tracking-tight text-zinc-100">
             NetLens
           </span>
