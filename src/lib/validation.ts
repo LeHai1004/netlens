@@ -5,6 +5,7 @@ export const ANALYZE_MAX_BYTES = 8 * 1024;
 export const SNAPSHOT_MAX_BYTES = 512 * 1024;
 export const DELETE_TOKEN_BODY_MAX_BYTES = 2 * 1024;
 export const MAX_SNAPSHOT_PLAN_DEPTH = 64;
+export const MAX_SNAPSHOT_PLAN_NODES = 2_000;
 export const SNAPSHOT_ID_REGEX = /^[A-Za-z0-9_-]{10}$/;
 
 export const findingSeveritySchema = z.enum(['info', 'warning', 'critical']);
@@ -94,19 +95,56 @@ const planNodeSchema: z.ZodType<PlanNode> = z.lazy(() =>
   })
 );
 
-function isPlanWithinDepth(node: PlanNode, maxDepth: number): boolean {
-  const stack: Array<{ node: PlanNode; depth: number }> = [{ node, depth: 1 }];
+function isRawPlanWithinLimits(
+  raw: unknown,
+  maxDepth: number,
+  maxNodes: number
+): boolean {
+  const stack: Array<{ node: unknown; depth: number }> = [
+    { node: raw, depth: 1 },
+  ];
+  let count = 0;
+
   while (stack.length > 0) {
     const current = stack.pop()!;
     if (current.depth > maxDepth) {
       return false;
     }
-    for (const child of current.node.children) {
-      stack.push({ node: child, depth: current.depth + 1 });
+    count += 1;
+    if (count > maxNodes) {
+      return false;
+    }
+    if (
+      current.node &&
+      typeof current.node === 'object' &&
+      !Array.isArray(current.node)
+    ) {
+      const children = (current.node as { children?: unknown }).children;
+      if (Array.isArray(children)) {
+        if (count + stack.length + children.length > maxNodes) {
+          return false;
+        }
+        for (const child of children) {
+          stack.push({ node: child, depth: current.depth + 1 });
+        }
+      }
     }
   }
   return true;
 }
+
+const boundedPlanNodeSchema = z
+  .unknown()
+  .refine(
+    (raw) =>
+      isRawPlanWithinLimits(
+        raw,
+        MAX_SNAPSHOT_PLAN_DEPTH,
+        MAX_SNAPSHOT_PLAN_NODES
+      ),
+    { message: 'Plan tree exceeds maximum depth or node count' }
+  )
+  .pipe(planNodeSchema);
 
 export const snapshotSummaryStatsSchema = z.object({
   totalDurationMs: z.number().finite().min(0),
@@ -122,10 +160,7 @@ export const snapshotPayloadSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('explain'),
-    plan: planNodeSchema.refine(
-      (plan) => isPlanWithinDepth(plan, MAX_SNAPSHOT_PLAN_DEPTH),
-      { message: 'Plan tree exceeds maximum depth' }
-    ),
+    plan: boundedPlanNodeSchema,
   }),
 ]);
 
@@ -151,6 +186,6 @@ export function isValidSnapshotId(id: string): boolean {
 }
 
 export type AnalyzeLocale = z.infer<typeof analyzeLocaleSchema>;
-export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
 export type AIDiagnosis = z.infer<typeof aiDiagnosisSchema>;
-export type CreateSnapshotRequest = z.infer<typeof createSnapshotRequestSchema>;
+export type SnapshotSummaryStats = z.infer<typeof snapshotSummaryStatsSchema>;
+export type SnapshotPayload = z.infer<typeof snapshotPayloadSchema>;

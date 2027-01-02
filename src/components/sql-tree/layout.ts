@@ -7,9 +7,9 @@ export type SqlNodeTone = 'critical' | 'warning' | 'indexed' | 'neutral';
 
 export type PlanNodeCardData = {
   plan: PlanNode;
-  rootTimeMs: number;
   tone: SqlNodeTone;
   badgeText: string;
+  sqliteStrategyHint: string;
   rowsRemovedText?: string;
   estVsActualText?: string;
   hasParent: boolean;
@@ -153,9 +153,9 @@ export function buildPlanFlowGraph(
       position: { x, y },
       data: {
         plan: node,
-        rootTimeMs,
         tone,
         badgeText,
+        sqliteStrategyHint: dict.sqlTree.sqliteStrategyHint,
         rowsRemovedText:
           node.rowsRemoved && node.rowsRemoved > 0
             ? dict.sqlTree.rowsRemoved(formatNumber(node.rowsRemoved))

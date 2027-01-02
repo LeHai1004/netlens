@@ -5,12 +5,12 @@ import { MAX_HAR_BYTES, parseHar } from "@/lib/core/har-parser";
 
 const sampleHarPath = path.resolve(
   __dirname,
-  "../src/samples/slow-ecommerce.har"
+  "../public/samples/slow-ecommerce.har"
 );
 const sampleHarText = readFileSync(sampleHarPath, "utf8");
 
 describe("parseHar", () => {
-  it("parses src/samples/slow-ecommerce.har into normalized TraceSpan[]", () => {
+  it("parses public/samples/slow-ecommerce.har into normalized TraceSpan[]", () => {
     const result = parseHar(sampleHarText);
 
     expect(result.ok).toBe(true);
@@ -197,5 +197,38 @@ describe("parseHar", () => {
     if (!result.ok) {
       expect(result.error.code).toBe("TOO_LARGE");
     }
+  });
+
+  it("ignores prototype-polluting header names and avoids Object.prototype collisions", () => {
+    const result = parseHar({
+      log: {
+        entries: [
+          {
+            startedDateTime: "2026-12-28T02:00:00.000Z",
+            time: 10,
+            request: {
+              method: "GET",
+              url: "https://shop.local/proto-check",
+              headers: [
+                { name: "constructor", value: "evil" },
+                { name: "__proto__", value: "evil" },
+                { name: "prototype", value: "evil" },
+                { name: "toString", value: "custom-val" },
+              ],
+            },
+            response: { status: 200, headers: [] },
+          },
+        ],
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const headers = result.data[0].headers;
+    expect(Object.prototype.hasOwnProperty.call(headers, "constructor")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(headers, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(headers, "prototype")).toBe(false);
+    expect(headers["tostring"]).toBe("custom-val");
   });
 });

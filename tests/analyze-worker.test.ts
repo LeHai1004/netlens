@@ -8,7 +8,7 @@ import { createAnalyzeWorkerHandler } from '../src/workers/analyze.worker';
 
 describe('analyze.worker handler', () => {
   it('runs parse -> redact -> rules end-to-end on slow-ecommerce.har', () => {
-    const samplePath = resolve(process.cwd(), 'src/samples/slow-ecommerce.har');
+    const samplePath = resolve(process.cwd(), 'public/samples/slow-ecommerce.har');
     const rawText = readFileSync(samplePath, 'utf8');
     const handle = createAnalyzeWorkerHandler();
 
@@ -31,7 +31,7 @@ describe('analyze.worker handler', () => {
   });
 
   it('supports fast RE_REDACT using cached spans without re-sending raw HAR', () => {
-    const samplePath = resolve(process.cwd(), 'src/samples/slow-ecommerce.har');
+    const samplePath = resolve(process.cwd(), 'public/samples/slow-ecommerce.har');
     const rawText = readFileSync(samplePath, 'utf8');
     const handle = createAnalyzeWorkerHandler();
 
@@ -102,6 +102,41 @@ describe('analyze.worker handler', () => {
       type: 'ANALYZE_ERROR',
       requestId: 2,
       error: { code: 'TOO_LARGE' },
+    });
+  });
+
+  it('clears cached spans when a subsequent ANALYZE_HAR fails to parse', () => {
+    const samplePath = resolve(process.cwd(), 'public/samples/slow-ecommerce.har');
+    const rawText = readFileSync(samplePath, 'utf8');
+    const handle = createAnalyzeWorkerHandler();
+
+    expect(
+      handle({
+        type: 'ANALYZE_HAR',
+        requestId: 1,
+        rawText,
+        rules: DEFAULT_REDACTION_RULES,
+      }).type
+    ).toBe('ANALYZE_SUCCESS');
+
+    expect(
+      handle({
+        type: 'ANALYZE_HAR',
+        requestId: 2,
+        rawText: '{ broken json',
+      }).type
+    ).toBe('ANALYZE_ERROR');
+
+    expect(
+      handle({
+        type: 'RE_REDACT',
+        requestId: 3,
+        rules: DEFAULT_REDACTION_RULES,
+      })
+    ).toMatchObject({
+      type: 'ANALYZE_ERROR',
+      requestId: 3,
+      error: { code: 'EMPTY_INPUT' },
     });
   });
 });

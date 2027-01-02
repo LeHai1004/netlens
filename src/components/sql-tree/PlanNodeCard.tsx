@@ -23,7 +23,14 @@ const BADGE_TONE: Record<SqlNodeTone, 'red' | 'amber' | 'emerald' | 'blue'> = {
 };
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
-  const { plan, tone, badgeText, rowsRemovedText, estVsActualText } = data;
+  const {
+    plan,
+    tone,
+    badgeText,
+    sqliteStrategyHint,
+    rowsRemovedText,
+    estVsActualText,
+  } = data;
   const title = plan.relation
     ? `${plan.nodeType} on ${plan.relation}`
     : plan.nodeType;
@@ -54,7 +61,7 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
 
       {plan.dialect === 'sqlite' ? (
         <p className="mt-2 font-mono text-[11px] text-muted">
-          SQLite strategy · no timing/rows
+          {sqliteStrategyHint}
         </p>
       ) : (
         <p className="mt-2 font-mono text-[11px] text-muted">

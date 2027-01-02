@@ -1,19 +1,13 @@
 import { index, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
-import type { PlanNode, TraceSpan } from '../core/types';
-import type { AIDiagnosis } from '../validation';
+import type {
+  AIDiagnosis,
+  SnapshotPayload,
+  SnapshotSummaryStats,
+} from '../validation';
+
+export type { SnapshotPayload, SnapshotSummaryStats };
 
 export type SnapshotKind = 'har' | 'explain';
-
-export interface SnapshotSummaryStats {
-  totalDurationMs: number;
-  requestCount: number;
-  flaggedCount: number;
-  redactedCount: number;
-}
-
-export type SnapshotPayload =
-  | { kind: 'har'; spans: TraceSpan[] }
-  | { kind: 'explain'; plan: PlanNode };
 
 export const snapshots = pgTable(
   'snapshots',

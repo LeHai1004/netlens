@@ -1,4 +1,4 @@
-import { RULES_CONFIG } from '@/lib/core/rules';
+import { RULES_CONFIG, extractPathname } from '@/lib/core/rules';
 import type { Finding, TraceSpan } from '@/lib/core/types';
 
 export type SpanHealth = 'good' | 'warning' | 'critical';
@@ -18,12 +18,6 @@ export interface WaterfallMetrics {
   totalPayloadBytes: number;
   heavyPayloadCount: number;
   affectedSpanCount: number;
-}
-
-function extractPathname(route: string): string {
-  const withoutHash = route.split('#')[0] ?? route;
-  const pathname = withoutHash.split('?')[0] ?? withoutHash;
-  return pathname || '/';
 }
 
 export function getSpanTarget(span: TraceSpan): string {

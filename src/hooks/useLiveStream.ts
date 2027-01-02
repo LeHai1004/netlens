@@ -50,7 +50,6 @@ export function useLiveStream(enabled: boolean) {
     createInitialDemoEvents()
   );
   const [maxBuffer, setMaxBuffer] = useState(COLLECTOR_MAX_BUFFER);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
 
   const demoSeqRef = useRef(3);
@@ -103,7 +102,6 @@ export function useLiveStream(enabled: boolean) {
       setCollectorOnline(true);
       setCollectorEvents(parsed.events);
       setMaxBuffer(parsed.maxBuffer);
-      setLastUpdatedAt(parsed.updatedAt);
       return true;
     } catch {
       if (!signal?.aborted && generationRef.current === reqGen) {
@@ -159,6 +157,7 @@ export function useLiveStream(enabled: boolean) {
 
   const simulate = useCallback(async () => {
     if (paused || simulating) return;
+    const reqGen = generationRef.current;
     setSimulating(true);
     const payload = buildSimulatedPayload(simIndexRef.current);
     simIndexRef.current += 1;
@@ -170,30 +169,57 @@ export function useLiveStream(enabled: boolean) {
         const nextEvent = createLocalDemoEvent(payload, nextSeq, prev);
         return [nextEvent, ...prev].slice(0, COLLECTOR_MAX_BUFFER);
       });
-      setLastUpdatedAt(new Date().toISOString());
     };
 
     try {
       if (isLocalEnvironment && collectorOnline) {
-        const res = await fetch(`${COLLECTOR_BASE_URL}/api/ingest`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          cache: 'no-store',
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-        });
+        const ingestController = new AbortController();
+        const ingestTimer = window.setTimeout(
+          () => ingestController.abort(),
+          POLL_TIMEOUT_MS
+        );
+        let res: Response;
+        try {
+          res = await fetch(`${COLLECTOR_BASE_URL}/api/ingest`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: ingestController.signal,
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+          });
+        } finally {
+          window.clearTimeout(ingestTimer);
+        }
+
+        if (generationRef.current !== reqGen) {
+          return;
+        }
+
         if (res.ok) {
+          activePollControllerRef.current?.abort();
           const controller = new AbortController();
           activePollControllerRef.current = controller;
-          await pollOnce(controller.signal);
+          try {
+            await pollOnce(controller.signal);
+          } finally {
+            if (activePollControllerRef.current === controller) {
+              activePollControllerRef.current = null;
+            }
+          }
           return;
         }
         setCollectorOnline(false);
       }
 
-      appendDemoEvent();
+      if (generationRef.current === reqGen) {
+        appendDemoEvent();
+      }
     } catch {
+      if (generationRef.current !== reqGen) {
+        return;
+      }
       if (isLocalEnvironment) {
         setCollectorOnline(false);
       }
@@ -209,22 +235,32 @@ export function useLiveStream(enabled: boolean) {
     activePollControllerRef.current = null;
 
     if (isLocalEnvironment && collectorOnline) {
+      const clearController = new AbortController();
+      const clearTimer = window.setTimeout(
+        () => clearController.abort(),
+        POLL_TIMEOUT_MS
+      );
       try {
-        await fetch(`${COLLECTOR_BASE_URL}/api/events`, {
+        const res = await fetch(`${COLLECTOR_BASE_URL}/api/events`, {
           method: 'DELETE',
+          signal: clearController.signal,
           cache: 'no-store',
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
         });
-        setCollectorEvents([]);
-        setLastUpdatedAt(new Date().toISOString());
-        return;
+        generationRef.current += 1;
+        if (res.ok) {
+          setCollectorEvents([]);
+          return;
+        }
+        setCollectorOnline(false);
       } catch {
         setCollectorOnline(false);
+      } finally {
+        window.clearTimeout(clearTimer);
       }
     }
     setDemoEvents([]);
-    setLastUpdatedAt(new Date().toISOString());
   }, [collectorOnline, isLocalEnvironment]);
 
   const connectionStatus: LiveConnectionStatus = !isLocalEnvironment
@@ -238,7 +274,6 @@ export function useLiveStream(enabled: boolean) {
   const events = isLocalEnvironment && collectorOnline ? collectorEvents : demoEvents;
 
   return {
-    isLocalEnvironment,
     connectionStatus,
     events,
     maxBuffer,
@@ -247,6 +282,5 @@ export function useLiveStream(enabled: boolean) {
     simulate,
     clear,
     simulating,
-    lastUpdatedAt,
   };
 }

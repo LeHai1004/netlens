@@ -76,6 +76,7 @@ export function createAnalyzeWorkerHandler(): (
     if (request.type === 'ANALYZE_HAR') {
       const parsed = parseHar(request.rawText);
       if (!parsed.ok) {
+        lastParsedSpans = null;
         return {
           type: 'ANALYZE_ERROR',
           requestId: request.requestId,

@@ -10,7 +10,6 @@ export const LOCALE_STORAGE_KEY = 'netlens:locale';
 
 export interface Dictionary {
   locale: Locale;
-  tagline: string;
   localBadge: string;
   privacyPill: string;
   diagnosisLabels: {
@@ -29,7 +28,6 @@ export interface Dictionary {
     import: string;
     waterfall: string;
     sql: string;
-    comingSoon: string;
   };
   dropzone: {
     title: string;
@@ -133,7 +131,6 @@ export interface Dictionary {
     pastePlaceholder: string;
     analyzeButton: string;
     samplePrefix: string;
-    loadSample: string;
     loadingSample: string;
     sampleLoadFailed: string;
     activePlan: string;
@@ -263,7 +260,6 @@ export interface Dictionary {
     hostedBannerBody: string;
     offlineBannerTitle: string;
     offlineBannerBody: string;
-    localStepsTitle: string;
     copyCmd: string;
     tableTitle: string;
     eventsCount: (count: number, max: number) => string;
@@ -311,7 +307,6 @@ export interface Dictionary {
 
 const en: Dictionary = {
   locale: 'en',
-  tagline: 'Local-First HAR & SQL Observability',
   localBadge: 'Local-First',
   privacyPill: '0 bytes uploaded • Runs in Web Worker',
   diagnosisLabels: {
@@ -330,7 +325,6 @@ const en: Dictionary = {
     import: 'Import & Privacy Shield',
     waterfall: 'Trace Waterfall',
     sql: 'SQL EXPLAIN Tree',
-    comingSoon: 'Phase 2',
   },
   dropzone: {
     title: 'Drop a Chrome DevTools .har file to inspect locally',
@@ -460,7 +454,6 @@ const en: Dictionary = {
       'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] or QUERY PLAN text',
     analyzeButton: 'Analyze Execution Plan',
     samplePrefix: 'Quick samples:',
-    loadSample: 'Load Sample',
     loadingSample: 'Loading...',
     sampleLoadFailed: 'Could not fetch sample SQL execution plan file.',
     activePlan: 'Active SQL plan',
@@ -636,7 +629,6 @@ const en: Dictionary = {
     offlineBannerTitle: 'Local Collector is not running yet',
     offlineBannerBody:
       'Start the standalone collector in a terminal to stream live traffic from your dev backend, or click "Simulate Live Request" to preview locally right away:',
-    localStepsTitle: 'Start locally in 2 commands',
     copyCmd: 'Copy',
     tableTitle: 'Live Request Stream',
     eventsCount: (count, max) => `${count} / ${max} events`,
@@ -691,7 +683,6 @@ const en: Dictionary = {
 
 const vi: Dictionary = {
   locale: 'vi',
-  tagline: 'Phân tích HAR & SQL ưu tiên cục bộ',
   localBadge: 'Local-First',
   privacyPill: '0 byte gửi lên mạng • Chạy trong Web Worker',
   diagnosisLabels: {
@@ -710,7 +701,6 @@ const vi: Dictionary = {
     import: 'Nạp file & Lá chắn bảo mật',
     waterfall: 'Biểu đồ Waterfall',
     sql: 'Cây SQL EXPLAIN',
-    comingSoon: 'Phase 2',
   },
   dropzone: {
     title: 'Kéo thả file .har từ Chrome DevTools để phân tích cục bộ',
@@ -839,7 +829,6 @@ const vi: Dictionary = {
       'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] hoặc text QUERY PLAN',
     analyzeButton: 'Phân tích Kế hoạch SQL',
     samplePrefix: 'Nạp mẫu nhanh:',
-    loadSample: 'Nạp mẫu',
     loadingSample: 'Đang nạp...',
     sampleLoadFailed: 'Không tải được file mẫu kế hoạch SQL.',
     activePlan: 'Kế hoạch SQL đang mở',
@@ -1015,7 +1004,6 @@ const vi: Dictionary = {
     offlineBannerTitle: 'Local Collector chưa được khởi chạy',
     offlineBannerBody:
       'Bật máy chủ Collector trong terminal để nhận request thật từ backend dev, hoặc bấm "Giả lập Request" để xem thử luồng phân tích ngay:',
-    localStepsTitle: 'Chạy cục bộ với 2 lệnh',
     copyCmd: 'Sao chép',
     tableTitle: 'Luồng Request trực tiếp',
     eventsCount: (count, max) => `${count} / ${max} sự kiện`,

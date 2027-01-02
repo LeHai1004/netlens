@@ -19,28 +19,24 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useLocale } from '@/hooks/useLocale';
 import { runRules } from '@/lib/core/rules';
-import type { PlanNode, TraceSpan } from '@/lib/core/types';
 import { DICTIONARIES, type Locale } from '@/lib/i18n';
 import {
   getDeleteToken,
   subscribeDeleteTokens,
 } from '@/lib/snapshot-storage';
-import type { AIDiagnosis } from '@/lib/validation';
+import type {
+  AIDiagnosis,
+  SnapshotPayload,
+  SnapshotSummaryStats,
+} from '@/lib/validation';
 import { SnapshotDeleteCard } from './SnapshotDeleteCard';
 
 interface FetchedSnapshot {
   id: string;
   kind: 'har' | 'explain';
   title: string;
-  summaryStats: {
-    totalDurationMs: number;
-    requestCount: number;
-    flaggedCount: number;
-    redactedCount: number;
-  };
-  payload:
-    | { kind: 'har'; spans: TraceSpan[] }
-    | { kind: 'explain'; plan: PlanNode };
+  summaryStats: SnapshotSummaryStats;
+  payload: SnapshotPayload;
   aiResult: AIDiagnosis | null;
   createdAt: string;
   expiresAt: string;

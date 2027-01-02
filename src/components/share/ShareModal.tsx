@@ -14,27 +14,19 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import type { PlanNode, TraceSpan } from '@/lib/core/types';
 import type { Dictionary } from '@/lib/i18n';
 import { saveDeleteToken } from '@/lib/snapshot-storage';
-import type { AIDiagnosis } from '@/lib/validation';
-
-export interface ShareSummaryStats {
-  totalDurationMs: number;
-  requestCount: number;
-  flaggedCount: number;
-  redactedCount: number;
-}
-
-export type SharePayload =
-  | { kind: 'har'; spans: TraceSpan[] }
-  | { kind: 'explain'; plan: PlanNode };
+import type {
+  AIDiagnosis,
+  SnapshotPayload,
+  SnapshotSummaryStats,
+} from '@/lib/validation';
 
 export interface ShareDraft {
   kind: 'har' | 'explain';
   defaultTitle: string;
-  summaryStats: ShareSummaryStats;
-  payload: SharePayload;
+  summaryStats: SnapshotSummaryStats;
+  payload: SnapshotPayload;
   aiResult: AIDiagnosis | null;
 }
 

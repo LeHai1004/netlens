@@ -11,10 +11,10 @@ import {
 } from '../src/lib/core/explain-parser';
 
 describe('parseExplain — PostgreSQL', () => {
-  it('parses src/samples/slow-query-explain.json recursively into a PlanNode tree', () => {
+  it('parses public/samples/slow-query-explain.json recursively into a PlanNode tree', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/slow-query-explain.json'
+      'public/samples/slow-query-explain.json'
     );
     const raw = readFileSync(samplePath, 'utf8');
 
@@ -87,10 +87,10 @@ describe('parseExplain — PostgreSQL', () => {
 });
 
 describe('parseExplain — SQL Server (.sqlplan XML)', () => {
-  it('parses src/samples/sqlserver-slow-plan.sqlplan recursively into PlanNode', () => {
+  it('parses public/samples/sqlserver-slow-plan.sqlplan recursively into PlanNode', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/sqlserver-slow-plan.sqlplan'
+      'public/samples/sqlserver-slow-plan.sqlplan'
     );
     const raw = readFileSync(samplePath, 'utf8');
 
@@ -231,10 +231,10 @@ describe('parseExplain — SQL Server (.sqlplan XML)', () => {
 });
 
 describe('parseExplain — MySQL / MariaDB (EXPLAIN FORMAT=JSON)', () => {
-  it('parses src/samples/mysql-slow-explain.json into a normalized PlanNode tree', () => {
+  it('parses public/samples/mysql-slow-explain.json into a normalized PlanNode tree', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/mysql-slow-explain.json'
+      'public/samples/mysql-slow-explain.json'
     );
     const raw = readFileSync(samplePath, 'utf8');
 
@@ -501,10 +501,10 @@ describe('parseExplain — common validation & dialect detection', () => {
 });
 
 describe('parseExplain — SQLite (EXPLAIN QUERY PLAN)', () => {
-  it('parses src/samples/sqlite-slow-plan.json rows into a normalized PlanNode tree', () => {
+  it('parses public/samples/sqlite-slow-plan.json rows into a normalized PlanNode tree', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/sqlite-slow-plan.json'
+      'public/samples/sqlite-slow-plan.json'
     );
     const raw = readFileSync(samplePath, 'utf8');
 
@@ -594,5 +594,23 @@ describe('parseExplain — SQLite (EXPLAIN QUERY PLAN)', () => {
       ok: false,
       error: expect.objectContaining({ code: 'INVALID_JSON' }),
     });
+  });
+
+  it('rejects arbitrary JSON arrays with a detail string that are not SQLite plans', () => {
+    const apiErrorArray = JSON.stringify([{ detail: 'Unauthorized' }]);
+    expect(parseExplain(apiErrorArray)).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: 'INVALID_SCHEMA' }),
+    });
+  });
+
+  it('does not suffer polynomial ReDoS on tab-heavy malformed SQLite text', () => {
+    const hostileTabs = `QUERY PLAN\n1${'\t'.repeat(2500)}2${'\t'.repeat(2500)}3${'\t'.repeat(1000)}`;
+    const started = performance.now();
+    const res = parseExplain(hostileTabs);
+    const elapsedMs = performance.now() - started;
+
+    expect(elapsedMs).toBeLessThan(250);
+    expect(res.ok).toBe(false);
   });
 });

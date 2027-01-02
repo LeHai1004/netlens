@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
 
 const listeners = new Set<() => void>();
+let fallbackLocale: Locale = 'en';
 
 function subscribe(callback: () => void): () => void {
   listeners.add(callback);
@@ -22,10 +23,13 @@ function subscribe(callback: () => void): () => void {
 function getClientSnapshot(): Locale {
   try {
     const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    return saved === 'vi' ? 'vi' : 'en';
+    if (saved === 'vi' || saved === 'en') {
+      return saved;
+    }
   } catch {
-    return 'en';
+    // Fallback state keeps locale toggle working when localStorage is blocked/full
   }
+  return fallbackLocale;
 }
 
 function getServerSnapshot(): Locale {
@@ -41,6 +45,7 @@ export function useLocale() {
 
   const toggleLocale = useCallback(() => {
     const next: Locale = getClientSnapshot() === 'en' ? 'vi' : 'en';
+    fallbackLocale = next;
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
     } catch {

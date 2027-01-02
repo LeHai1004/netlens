@@ -11,7 +11,6 @@ export type MiddlewareStackId =
 export interface MiddlewareSnippet {
   id: MiddlewareStackId;
   label: string;
-  language: string;
   sqlSupport: string;
   fileHint: string;
   envHint: string;
@@ -26,7 +25,6 @@ export const MIDDLEWARE_SNIPPETS: readonly MiddlewareSnippet[] = [
   {
     id: 'aspnet',
     label: 'ASP.NET Core + EF Core',
-    language: 'C#',
     sqlSupport: 'SQL Server / PostgreSQL / MySQL',
     fileHint: 'Program.cs',
     envHint: 'NETLENS_ENABLED=true (Development)',
@@ -127,7 +125,6 @@ if (app.Environment.IsDevelopment() &&
   {
     id: 'nextjs',
     label: 'Next.js App Router',
-    language: 'TypeScript',
     sqlSupport: 'Prisma / Drizzle / pg',
     fileHint: 'lib/with-netlens.ts',
     envHint: 'NODE_ENV=development & NETLENS_ENABLED=true',
@@ -185,7 +182,6 @@ export function withNetLens(
   {
     id: 'express',
     label: 'Express (Node.js)',
-    language: 'TypeScript',
     sqlSupport: 'Prisma / Sequelize / Knex / pg',
     fileHint: 'middleware/netlens.ts',
     envHint: 'NODE_ENV=development & NETLENS_ENABLED=true',
@@ -242,20 +238,21 @@ export function netlensMiddleware(req: Request, res: Response, next: NextFunctio
   {
     id: 'fastapi',
     label: 'FastAPI',
-    language: 'Python',
     sqlSupport: 'SQLAlchemy (PostgreSQL / MySQL / MSSQL)',
     fileHint: 'netlens_middleware.py',
-    envHint: 'NETLENS_ENABLED=true',
+    envHint: 'ENV=development & NETLENS_ENABLED=true',
     noteEn:
-      'Uses ContextVar + background thread with urllib (zero extra packages). Attach SQLAlchemy before/after_cursor_execute listeners to record SQL queries.',
+      'Uses ContextVar + bounded ThreadPoolExecutor with urllib (zero extra packages). Attach SQLAlchemy before/after_cursor_execute listeners to record SQL queries.',
     noteVi:
-      'Dùng ContextVar + thread nền với urllib chuẩn (0 thư viện ngoài). Gắn listener before/after_cursor_execute của SQLAlchemy để bắt tự động mọi câu SQL.',
+      'Dùng ContextVar + ThreadPoolExecutor giới hạn luồng với urllib chuẩn (0 thư viện ngoài). Gắn listener before/after_cursor_execute của SQLAlchemy để bắt tự động mọi câu SQL.',
     code: `# netlens_middleware.py
-import contextvars, json, os, threading, time
+from concurrent.futures import ThreadPoolExecutor
+import contextvars, json, os, time
 from urllib import request as urlreq
 from fastapi import Request
 
 _nl_sql: contextvars.ContextVar[list[dict] | None] = contextvars.ContextVar("nl_sql", default=None)
+_nl_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="netlens")
 
 def record_netlens_sql(sql: str, duration_ms: float) -> None:
     logs = _nl_sql.get()
@@ -276,8 +273,9 @@ def _post_async(payload: dict) -> None:
     except Exception:
         pass
 
-# Attach on your FastAPI app:
-if os.getenv("NETLENS_ENABLED") == "true":
+# Attach on your FastAPI app (dev-only guard):
+_is_dev = os.getenv("ENV", "development").lower() in ("dev", "development", "local")
+if _is_dev and os.getenv("NETLENS_ENABLED") == "true":
     @app.middleware("http")
     async def netlens_middleware(request: Request, call_next):
         token = _nl_sql.set([])
@@ -297,23 +295,25 @@ if os.getenv("NETLENS_ENABLED") == "true":
                 "durationMs": round((time.perf_counter() - start) * 1000, 2),
                 "sqlLogs": snapshot_logs,
             }
-            threading.Thread(target=_post_async, args=(payload,), daemon=True).start()`,
+            _nl_pool.submit(_post_async, payload)`,
   },
   {
     id: 'flask',
     label: 'Flask',
-    language: 'Python',
     sqlSupport: 'SQLAlchemy / psycopg / pyodbc',
     fileHint: 'app.py',
-    envHint: 'NETLENS_ENABLED=true',
+    envHint: 'FLASK_DEBUG=1 & NETLENS_ENABLED=true',
     noteEn:
-      'Hooks @app.before_request and @app.after_request using Python standard library only. Append SQL entries to g._nl_sql from your DB cursor/SQLAlchemy hook.',
+      'Hooks @app.before_request and @app.after_request using Python standard library + bounded ThreadPoolExecutor. Append SQL entries to g._nl_sql from your DB cursor/SQLAlchemy hook.',
     noteVi:
-      'Gắn vào @app.before_request và @app.after_request bằng thư viện chuẩn Python. Đẩy câu SQL vào g._nl_sql từ hook SQLAlchemy hoặc cursor.',
+      'Gắn vào @app.before_request và @app.after_request bằng thư viện chuẩn Python + ThreadPoolExecutor giới hạn luồng. Đẩy câu SQL vào g._nl_sql từ hook SQLAlchemy hoặc cursor.',
     code: `# app.py (dev only)
-import json, os, threading, time
+from concurrent.futures import ThreadPoolExecutor
+import json, os, time
 from urllib import request as urlreq
 from flask import g, request
+
+_nl_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="netlens")
 
 def _send_netlens(payload: dict) -> None:
     try:
@@ -328,7 +328,8 @@ def _send_netlens(payload: dict) -> None:
     except Exception:
         pass
 
-if os.getenv("NETLENS_ENABLED") == "true":
+_is_dev = app.debug or os.getenv("FLASK_ENV", "").lower() == "development"
+if _is_dev and os.getenv("NETLENS_ENABLED") == "true":
     @app.before_request
     def _netlens_start():
         g._nl_start = time.perf_counter()
@@ -346,13 +347,12 @@ if os.getenv("NETLENS_ENABLED") == "true":
             "durationMs": round((time.perf_counter() - start) * 1000, 2),
             "sqlLogs": list(getattr(g, "_nl_sql", [])[:200]),
         }
-        threading.Thread(target=_send_netlens, args=(payload,), daemon=True).start()
+        _nl_pool.submit(_send_netlens, payload)
         return response`,
   },
   {
     id: 'springboot',
     label: 'Spring Boot',
-    language: 'Java',
     sqlSupport: 'Hibernate / JPA / JDBC (P6Spy)',
     fileHint: 'NetLensDevFilter.java',
     envHint: '@Profile("dev")',
