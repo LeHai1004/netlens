@@ -2,6 +2,7 @@ import type {
   CompactAISummary,
   Finding,
   FindingSeverity,
+  SqlExplainDialect,
 } from './types';
 
 export const SUMMARIZE_CONFIG = {
@@ -14,6 +15,7 @@ export const SUMMARIZE_CONFIG = {
 
 export interface SummarizeInput {
   kind: 'har' | 'explain';
+  dialect?: SqlExplainDialect;
   findings: readonly Finding[];
   totalDurationMs: number;
   requestCount: number;
@@ -100,6 +102,7 @@ export function summarizeForAI(input: SummarizeInput): CompactAISummary {
 
   return {
     kind: input.kind,
+    ...(input.dialect ? { dialect: input.dialect } : {}),
     totalDurationMs: safeTotalDurationMs,
     requestCount: safeRequestCount,
     findings: ranked,

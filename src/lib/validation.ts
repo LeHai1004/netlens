@@ -33,6 +33,7 @@ export const compactFindingSchema = z.object({
 
 export const compactAISummarySchema = z.object({
   kind: z.enum(['har', 'explain']),
+  dialect: z.enum(['postgresql', 'sqlserver', 'mysql', 'sqlite']).optional(),
   totalDurationMs: z.number().finite().min(0),
   requestCount: z.number().int().min(0).max(100_000),
   findings: z.array(compactFindingSchema).max(10),
@@ -81,7 +82,7 @@ const planNodeSchema: z.ZodType<PlanNode> = z.lazy(() =>
     id: z.string().trim().min(1).max(128),
     nodeType: z.string().trim().min(1).max(128),
     relation: z.string().max(256).optional(),
-    dialect: z.enum(['postgresql', 'sqlserver', 'mysql']).optional(),
+    dialect: z.enum(['postgresql', 'sqlserver', 'mysql', 'sqlite']).optional(),
     isEstimated: z.boolean().optional(),
     actualTimeMs: z.number().finite().min(0),
     estRows: z.number().finite().min(0),

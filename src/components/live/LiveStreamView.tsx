@@ -46,10 +46,16 @@ function getPrimaryIssueBadge(
   event: LiveStreamEvent,
   dict: Dictionary
 ): { label: string; tone: 'red' | 'amber' | 'emerald' } {
-  if (event.hasNPlusOne) {
+  const nPlusOneFinding = event.findings.find(
+    (f) => f.ruleId === 'N_PLUS_ONE_SQL'
+  );
+  if (nPlusOneFinding || event.hasNPlusOne) {
+    const isCritical = nPlusOneFinding
+      ? nPlusOneFinding.severity === 'critical'
+      : true;
     return {
       label: dict.live.issueLabels.nPlusOne(event.sqlCount),
-      tone: 'red',
+      tone: isCritical ? 'red' : 'amber',
     };
   }
   if (event.span.status >= 500) {
@@ -63,6 +69,9 @@ function getPrimaryIssueBadge(
   }
   if (event.findings.some((f) => f.ruleId === 'SLOW_SERVER')) {
     return { label: dict.live.issueLabels.slow, tone: 'amber' };
+  }
+  if (event.span.status >= 400) {
+    return { label: dict.live.issueLabels.clientError, tone: 'amber' };
   }
   return { label: dict.live.issueLabels.ok, tone: 'emerald' };
 }
@@ -376,7 +385,9 @@ export function LiveStreamView({
                         <td
                           className={`whitespace-nowrap px-3.5 py-3 ${
                             ev.hasNPlusOne
-                              ? 'font-semibold text-red-300'
+                              ? issue.tone === 'amber'
+                                ? 'font-semibold text-amber-300'
+                                : 'font-semibold text-red-300'
                               : 'text-zinc-300'
                           }`}
                         >

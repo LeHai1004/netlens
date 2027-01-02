@@ -23,6 +23,10 @@ export const SQL_SAMPLE_FILES: Record<
     path: '/samples/mysql-slow-explain.json',
     fileName: 'mysql-slow-explain.json',
   },
+  sqlite: {
+    path: '/samples/sqlite-slow-plan.json',
+    fileName: 'sqlite-slow-plan.json',
+  },
 };
 
 export function useSqlExplain() {

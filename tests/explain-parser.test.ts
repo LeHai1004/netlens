@@ -499,3 +499,100 @@ describe('parseExplain — common validation & dialect detection', () => {
     });
   });
 });
+
+describe('parseExplain — SQLite (EXPLAIN QUERY PLAN)', () => {
+  it('parses src/samples/sqlite-slow-plan.json rows into a normalized PlanNode tree', () => {
+    const samplePath = resolve(
+      process.cwd(),
+      'src/samples/sqlite-slow-plan.json'
+    );
+    const raw = readFileSync(samplePath, 'utf8');
+
+    const result = parseExplain(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.dialect).toBe('sqlite');
+    expect(result.data.isEstimated).toBe(true);
+    expect(result.data.nodeType).toBe('QUERY PLAN');
+    expect(result.data.children).toHaveLength(3);
+
+    expect(result.data.children[0]).toMatchObject({
+      dialect: 'sqlite',
+      nodeType: 'Full Table Scan (SQLite)',
+      relation: 'tasks',
+    });
+    expect(result.data.children[1]).toMatchObject({
+      dialect: 'sqlite',
+      nodeType: 'Index Search',
+      relation: 'projects',
+    });
+    expect(result.data.children[2]).toMatchObject({
+      dialect: 'sqlite',
+      nodeType: 'Temp B-Tree Sort (ORDER BY)',
+    });
+  });
+
+  it('parses SQLite CLI tree output and nested parent/child branches', () => {
+    const cliText = `QUERY PLAN
+|--COMPOUND QUERY
+|  |--LEFT-MOST SUBQUERY
+|  |  |--SCAN verifications
+|  |  \`--SEARCH cards USING INTEGER PRIMARY KEY (rowid=?)
+|  \`--UNION ALL
+|     \`--SEARCH tasks USING AUTOMATIC COVERING INDEX (project_id=?)
+\`--USE TEMP B-TREE FOR ORDER BY`;
+
+    const result = parseExplain(cliText);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data.dialect).toBe('sqlite');
+    expect(result.data.nodeType).toBe('QUERY PLAN');
+    expect(result.data.children).toHaveLength(2);
+
+    const compound = result.data.children[0];
+    expect(compound.nodeType).toBe('COMPOUND QUERY');
+    expect(compound.children).toHaveLength(2);
+
+    const leftSub = compound.children[0];
+    expect(leftSub.children[0]).toMatchObject({
+      nodeType: 'Full Table Scan (SQLite)',
+      relation: 'verifications',
+    });
+    expect(leftSub.children[1]).toMatchObject({
+      nodeType: 'Primary Key Search',
+      relation: 'cards',
+    });
+
+    const unionBranch = compound.children[1];
+    expect(unionBranch.children[0]).toMatchObject({
+      nodeType: 'Automatic Index Scan',
+      relation: 'tasks',
+    });
+  });
+
+  it('parses pipe-delimited SQLite tabular output and preserves indexed scans', () => {
+    const pipeText = [
+      'id|parent|notused|detail',
+      '2|0|0|SEARCH orders USING COVERING INDEX idx_orders_status (status=?)',
+    ].join('\n');
+
+    const result = parseExplain(pipeText);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.data).toMatchObject({
+      dialect: 'sqlite',
+      nodeType: 'Covering Index Search',
+      relation: 'orders',
+    });
+  });
+
+  it('still rejects arbitrary non-SQLite invalid text as INVALID_JSON', () => {
+    expect(parseExplain('hello world not a plan')).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: 'INVALID_JSON' }),
+    });
+  });
+});

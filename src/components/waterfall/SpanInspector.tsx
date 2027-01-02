@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   Database,
   Terminal,
-  TriangleAlert,
   X,
 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
+import { FindingCard } from '@/components/ui/FindingCard';
 import type { Dictionary } from '@/lib/i18n';
 
 import { formatBytes, formatDuration } from './helpers';
@@ -169,35 +170,27 @@ export function SpanInspector({ selected, dict, onClose }: SpanInspectorProps) {
             {dict.waterfall.inspector.findingsHeading}
           </h3>
           {findings.length === 0 ? (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-              <Check className="size-4 shrink-0" />
-              {dict.waterfall.inspector.noFindings}
-            </p>
+            span.status >= 500 ? (
+              <p className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs leading-relaxed text-red-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-300" />
+                <span>{dict.waterfall.inspector.httpServerError(span.status)}</span>
+              </p>
+            ) : span.status >= 400 ? (
+              <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                <span>{dict.waterfall.inspector.httpClientError(span.status)}</span>
+              </p>
+            ) : (
+              <p className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                <Check className="size-4 shrink-0" />
+                {dict.waterfall.inspector.noFindings}
+              </p>
+            )
           ) : (
             <div className="space-y-2">
-              {findings.map((finding) => {
-                const isCritical = finding.severity === 'critical';
-                return (
-                  <div
-                    key={finding.id}
-                    className={`rounded-lg border p-3 text-xs ${
-                      isCritical
-                        ? 'border-red-500/30 bg-red-500/10'
-                        : 'border-amber-500/30 bg-amber-500/10'
-                    }`}
-                  >
-                    <p
-                      className={`flex items-center gap-1.5 font-mono font-semibold ${
-                        isCritical ? 'text-red-300' : 'text-amber-300'
-                      }`}
-                    >
-                      <TriangleAlert className="size-3.5 shrink-0" />
-                      {finding.ruleId}
-                    </p>
-                    <p className="mt-1 text-zinc-200">{finding.summary}</p>
-                  </div>
-                );
-              })}
+              {findings.map((finding) => (
+                <FindingCard key={finding.id} finding={finding} dict={dict} />
+              ))}
             </div>
           )}
         </div>

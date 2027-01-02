@@ -52,15 +52,21 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
         {title}
       </p>
 
-      <p className="mt-2 font-mono text-[11px] text-muted">
-        {plan.isEstimated ? 'cost: ' : 'actual: '}
-        <span className="text-zinc-100">
-          {plan.isEstimated
-            ? plan.actualTimeMs.toFixed(1)
-            : `${plan.actualTimeMs.toFixed(1)}ms`}
-        </span>{' '}
-        · {Math.round(plan.actualRows).toLocaleString('en-US')} rows
-      </p>
+      {plan.dialect === 'sqlite' ? (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          SQLite strategy · no timing/rows
+        </p>
+      ) : (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          {plan.isEstimated ? 'cost: ' : 'actual: '}
+          <span className="text-zinc-100">
+            {plan.isEstimated
+              ? plan.actualTimeMs.toFixed(1)
+              : `${plan.actualTimeMs.toFixed(1)}ms`}
+          </span>{' '}
+          · {Math.round(plan.actualRows).toLocaleString('en-US')} rows
+        </p>
+      )}
 
       {rowsRemovedText && (
         <p className="mt-1 font-mono text-[11px] text-red-300/90">
