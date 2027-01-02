@@ -259,10 +259,15 @@ export function LiveStreamView({
       >
         <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-sm font-semibold text-zinc-100">
                 {dict.live.tableTitle}
               </h2>
+              {connectionStatus !== 'connected' && events.length > 0 && (
+                <Badge tone="amber">
+                  {locale === 'vi' ? 'Dữ liệu mẫu (Demo)' : 'Demo Data'}
+                </Badge>
+              )}
               <Badge tone="neutral">
                 {dict.live.eventsCount(events.length, maxBuffer)}
               </Badge>

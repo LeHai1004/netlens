@@ -12,6 +12,8 @@
 @layer base {
   html {
     color-scheme: dark;
+    scrollbar-color: #27272a #09090b;
+    scrollbar-width: thin;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -34,5 +36,64 @@
   :where(a, button, input, [role="tab"]):focus-visible {
     outline: 2px solid #60a5fa;
     outline-offset: 2px;
+  }
+}
+
+.nl-smooth-layer,
+.nl-stage-layer {
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 400ms ease;
+  will-change: transform, opacity;
+}
+
+.nl-float-badge {
+  transition:
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease;
+  will-change: transform, opacity;
+}
+
+.nl-stagger-row {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+  will-change: transform, opacity;
+}
+
+.nl-stagger-row.is-active {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.nl-waterfall-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.nl-waterfall-bar.is-active {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nl-smooth-layer,
+  .nl-stage-layer,
+  .nl-float-badge {
+    transition: opacity 140ms linear;
+  }
+
+  .nl-stagger-row {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .nl-waterfall-bar {
+    transform: scaleX(1);
+    transition: none;
   }
 }

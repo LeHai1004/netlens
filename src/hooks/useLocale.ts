@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { LOCALE_STORAGE_KEY, type Locale } from '@/lib/i18n';
 
 const listeners = new Set<() => void>();
@@ -42,6 +42,10 @@ export function useLocale() {
     getClientSnapshot,
     getServerSnapshot
   );
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const toggleLocale = useCallback(() => {
     const next: Locale = getClientSnapshot() === 'en' ? 'vi' : 'en';
