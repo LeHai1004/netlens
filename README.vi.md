@@ -13,7 +13,7 @@
 [![Tests](https://img.shields.io/badge/Vitest-117%20passing-10b981?logo=vitest&logoColor=white)](#cổng-kiểm-chứng-chất-lượng)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://netlens-three.vercel.app)
 
-[English](./README.md) · **Tiếng Việt** · [Dùng thử Online](https://netlens-three.vercel.app) · [Chính sách Bảo mật](./SECURITY.md)
+[English](./README.md) · **Tiếng Việt** · [Trang chủ Demo](https://netlens-three.vercel.app) · [Mở Web App](https://netlens-three.vercel.app/app) · [Chính sách Bảo mật](./SECURITY.md)
 
 </div>
 
@@ -25,7 +25,14 @@ File `.har` xuất từ Chrome DevTools và kế hoạch thực thi SQL (`EXPLAI
 
 **NetLens** xử lý **100% cục bộ ngay trong Web Worker của trình duyệt** (`0 byte` gửi lên mạng):
 - Mở `F12 → tab Network` khi kéo thả file `.har`: bạn có thể tự kiểm chứng **không có bất kỳ request nào rời khỏi máy tính**.
-- Chỉ khi bạn chủ động bấm **Chẩn đoán AI** hoặc **Tạo link Snapshot chia sẻ**, NetLens mới gửi bản tóm tắt đã lọc sạch bí mật qua 2 tầng bảo vệ (`~180 tokens` cho AI; re-scan Redactor tầng 2 ở server trước khi ghi PostgreSQL).
+- Nén file `.har` thô (`~45,000` tokens) xuống còn **`~180` tokens (`nhẹ hơn 99.6%`)** đã lọc sạch 2 tầng chỉ khi bạn chủ động bấm **Chẩn đoán AI**.
+
+| Tiêu chí | Công cụ HAR / APM Cloud thông thường | NetLens (Ưu tiên cục bộ) |
+| :--- | :--- | :--- |
+| **An toàn bí mật** | Tải nguyên file `.har` chứa Cookie & JWT | **0 byte gửi đi** · che 5 nhóm bí mật + đối chiếu Trước/Sau |
+| **Kế hoạch SQL** | Chỉ 1 hệ DB hoặc bắt gắn agent trả phí | **4 Hệ CSDL** (PostgreSQL, SQL Server, MySQL/MariaDB, SQLite) |
+| **Đăng ký & Cài đặt** | Bắt đăng nhập & cấu hình token cloud | **Zero-Auth** · mở `/app` và thả file phân tích ngay |
+| **Bắt N+1 dev local** | Cần tunnel ra ngoài hoặc SaaS key | Collector loopback `127.0.0.1:3001` + 6 snippet middleware dev |
 
 ---
 

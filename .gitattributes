@@ -1,0 +1,11 @@
+# Exclude local agent tooling and archived Figma Make reference from GitHub language stats
+.agents/** linguist-vendored
+.codex/** linguist-vendored
+docs/references/figma-ui/** linguist-vendored
+public/samples/** linguist-vendored
+
+# Binary assets
+*.ico binary
+*.png binary
+*.jpg binary
+*.docx binary

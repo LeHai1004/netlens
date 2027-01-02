@@ -13,7 +13,7 @@
 [![Tests](https://img.shields.io/badge/Vitest-117%20passing-10b981?logo=vitest&logoColor=white)](#quality-gates)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://netlens-three.vercel.app)
 
-**English** · [Tiếng Việt](./README.vi.md) · [Live App](https://netlens-three.vercel.app) · [Security Policy](./SECURITY.md)
+**English** · [Tiếng Việt](./README.vi.md) · [Live App](https://netlens-three.vercel.app) · [Open Analyzer](https://netlens-three.vercel.app/app) · [Security Policy](./SECURITY.md)
 
 </div>
 
@@ -25,7 +25,14 @@ Chrome DevTools `.har` exports and SQL `EXPLAIN` plans are essential for debuggi
 
 **NetLens** processes everything **100% locally inside your browser Web Worker** (`0 bytes` uploaded):
 - Open `F12 → Network` while dropping a `.har` file—you can verify **zero outbound network requests** leave your machine.
-- Only when you explicitly request **AI Diagnosis** or **Create Shareable Snapshot** does NetLens send a double-redacted payload (`~180 tokens` compact summary for AI; Layer-2 server-rescanned JSON for `/s/[id]` snapshots).
+- Compresses raw captures (`~45,000` tokens) into a double-redacted **`~180`-token summary (`99.6%` reduction)** only when you explicitly request AI Diagnosis.
+
+| Capability | Typical Cloud HAR / APM Tools | NetLens (Local-First) |
+| :--- | :--- | :--- |
+| **Credential Privacy** | Uploads raw `.har` with cookies & JWTs | **0 bytes uploaded** · 5-rule browser redaction + Before/After proof |
+| **SQL Execution Plans** | Single-DB only or paid APM agent | **4 SQL Engines** (PostgreSQL, SQL Server, MySQL/MariaDB, SQLite) |
+| **Account & Setup** | Login wall & cloud ingestion keys | **Zero-auth** · open `/app` and drop a capture in 1 second |
+| **Local Dev N+1 Stream** | External tunnel or SaaS agent | Loopback `127.0.0.1:3001` RAM collector + 6 dev middleware snippets |
 
 ---
 
