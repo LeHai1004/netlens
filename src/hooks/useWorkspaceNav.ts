@@ -8,6 +8,9 @@ const MODE_KEY = 'netlens:workspace-mode';
 const TAB_KEY = 'netlens:analyzer-tab';
 const listeners = new Set<() => void>();
 
+let fallbackMode: WorkspaceMode = 'public';
+let fallbackTab: AnalyzerTab = 'import';
+
 function subscribe(callback: () => void): () => void {
   listeners.add(callback);
   const onStorage = (event: StorageEvent) => {
@@ -34,13 +37,17 @@ function writeStorage(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    // ignore storage errors
+    // Fallback state keeps navigation responsive when localStorage is blocked/full
   }
   listeners.forEach((listener) => listener());
 }
 
 function getModeSnapshot(): WorkspaceMode {
-  return readStorage(MODE_KEY) === 'live' ? 'live' : 'public';
+  const saved = readStorage(MODE_KEY);
+  if (saved === 'live' || saved === 'public') {
+    return saved;
+  }
+  return fallbackMode;
 }
 
 function getServerMode(): WorkspaceMode {
@@ -49,7 +56,10 @@ function getServerMode(): WorkspaceMode {
 
 function getTabSnapshot(): AnalyzerTab {
   const saved = readStorage(TAB_KEY);
-  return saved === 'waterfall' || saved === 'sql' ? saved : 'import';
+  if (saved === 'waterfall' || saved === 'sql' || saved === 'import') {
+    return saved;
+  }
+  return fallbackTab;
 }
 
 function getServerTab(): AnalyzerTab {
@@ -65,10 +75,12 @@ export function useWorkspaceNav() {
   );
 
   const setMode = useCallback((next: WorkspaceMode) => {
+    fallbackMode = next;
     writeStorage(MODE_KEY, next);
   }, []);
 
   const setActiveTab = useCallback((next: AnalyzerTab) => {
+    fallbackTab = next;
     writeStorage(TAB_KEY, next);
   }, []);
 

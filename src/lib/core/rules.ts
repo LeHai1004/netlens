@@ -22,7 +22,7 @@ const SEVERITY_RANK: Record<FindingSeverity, number> = {
   info: 2,
 };
 
-function extractPathname(route: string): string {
+export function extractPathname(route: string): string {
   const withoutHash = route.split('#')[0] ?? route;
   const pathname = withoutHash.split('?')[0] ?? withoutHash;
   return pathname || '/';

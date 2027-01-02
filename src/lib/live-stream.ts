@@ -1,10 +1,12 @@
 import { DEFAULT_REDACTION_RULES, redactTrace } from '@/lib/core/redactor';
 import {
   RULES_CONFIG,
+  extractPathname,
   normalizeSqlTemplate,
   runRules,
 } from '@/lib/core/rules';
 import type { Finding, SqlSpan, TraceSpan } from '@/lib/core/types';
+import { getSpanHealth } from '@/components/waterfall/helpers';
 import type { EnrichedSpan } from '@/components/waterfall/WaterfallList';
 
 export const COLLECTOR_BASE_URL = 'http://127.0.0.1:3001';
@@ -260,12 +262,6 @@ export function buildSimulatedPayload(index: number): SimulatedIngestPayload {
   };
 }
 
-function extractPathname(route: string): string {
-  const withoutHash = route.split('#')[0] ?? route;
-  const pathname = withoutHash.split('?')[0] ?? withoutHash;
-  return pathname || '/';
-}
-
 export function createLocalDemoEvent(
   payload: SimulatedIngestPayload,
   seq: number,
@@ -398,17 +394,10 @@ export function createInitialDemoEvents(
 }
 
 export function toEnrichedSpan(event: LiveStreamEvent): EnrichedSpan {
-  const hasCritical =
-    event.findings.some((f) => f.severity === 'critical') ||
-    event.span.status >= 500;
-  const hasWarning =
-    event.findings.some((f) => f.severity === 'warning') ||
-    (event.span.status >= 400 && event.span.status < 500);
-
   return {
     span: event.span,
     findings: event.findings,
-    health: hasCritical ? 'critical' : hasWarning ? 'warning' : 'good',
+    health: getSpanHealth(event.span, event.findings),
   };
 }
 

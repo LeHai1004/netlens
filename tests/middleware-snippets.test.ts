@@ -45,5 +45,13 @@ describe('middleware-snippets (Step 18 security & coverage)', () => {
     expect(nextjs.envHint).toContain('NETLENS_ENABLED=true');
     expect(nextjs.code).toContain('resolveIngestUrl');
     expect(nextjs.code).toContain('finally');
+
+    const fastapi = MIDDLEWARE_SNIPPETS.find((s) => s.id === 'fastapi')!;
+    expect(fastapi.code).toContain('ThreadPoolExecutor(max_workers=2');
+    expect(fastapi.code).toContain('_is_dev');
+
+    const flask = MIDDLEWARE_SNIPPETS.find((s) => s.id === 'flask')!;
+    expect(flask.code).toContain('ThreadPoolExecutor(max_workers=2');
+    expect(flask.code).toContain('_is_dev');
   });
 });

@@ -152,7 +152,11 @@ export function SqlTreeView({
               e.preventDefault();
               setIsDragging(true);
             }}
-            onDragLeave={() => setIsDragging(false)}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsDragging(false);
+              }
+            }}
             onDrop={handleDrop}
             className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors ${
               isDragging
@@ -290,8 +294,17 @@ export function SqlTreeView({
           <code className="rounded border border-line bg-canvas px-2 py-0.5 font-mono text-zinc-200">
             {analysis.sourceName}
           </code>
-          <Badge tone={analysis.findings.length > 0 ? 'red' : 'emerald'}>
-            {analysis.findings.length} findings
+          <Badge
+            tone={
+              analysis.findings.some((f) => f.severity === 'critical')
+                ? 'red'
+                : analysis.findings.length > 0
+                  ? 'amber'
+                  : 'emerald'
+            }
+          >
+            {analysis.findings.length}{' '}
+            {dict.locale === 'vi' ? 'cảnh báo' : 'findings'}
           </Badge>
         </div>
 

@@ -142,7 +142,6 @@ export function useSqlExplain() {
   return {
     analysis,
     error,
-    sampleLoading: loadingDialect !== null,
     loadingDialect,
     sampleError,
     analyzeText,

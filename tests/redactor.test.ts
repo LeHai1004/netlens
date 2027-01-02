@@ -205,8 +205,8 @@ describe('redactTrace', () => {
     expect(second.diffPreview).toEqual([]);
   });
 
-  it('dynamically redacts all 11 sensitive fields from src/samples/slow-ecommerce.har', () => {
-    const samplePath = resolve(process.cwd(), 'src/samples/slow-ecommerce.har');
+  it('dynamically redacts all 11 sensitive fields from public/samples/slow-ecommerce.har', () => {
+    const samplePath = resolve(process.cwd(), 'public/samples/slow-ecommerce.har');
     const rawHar = readFileSync(samplePath, 'utf8');
     const parsed = parseHar(rawHar);
 
@@ -293,5 +293,71 @@ describe('redactUnknown', () => {
     expect(redactedCount).toBe(1);
     expect(out.email).toBe('<REDACTED_EMAIL>');
     expect(out.self).toBe(out);
+  });
+
+  it('does not corrupt parameterized SQL containing ? and = while redacting URL fragments, extended secret headers, and prototype keys', () => {
+    const sql =
+      'SELECT * FROM sessions WHERE user_id = ? AND session_token = ? AND password_hash = ?';
+    const sqlScan = redactUnknown({ sampleSql: sql }, DEFAULT_REDACTION_RULES);
+    expect(sqlScan.redactedCount).toBe(0);
+    expect((sqlScan.sanitized as { sampleSql: string }).sampleSql).toBe(sql);
+
+    const traceRes = redactTrace(
+      [
+        makeSpan({
+          route: '/auth/callback#access_token=opaque_secret&code=xyz&state=ok',
+          headers: {
+            'x-access-token': 'opaque_access_123',
+            'x-csrf-token': 'csrf_val_456',
+            'x-session-token': 'sess_tok_789',
+            'api-key': 'plain_api_key',
+            'x-amz-security-token': 'aws_sec_token',
+            'x-request-id': 'req-safe-001',
+          },
+        }),
+      ],
+      DEFAULT_REDACTION_RULES
+    );
+
+    expect(traceRes.sanitized[0].route).toBe(
+      '/auth/callback#access_token=<REDACTED_QUERY>&code=<REDACTED_QUERY>&state=ok'
+    );
+    expect(traceRes.sanitized[0].headers['x-access-token']).toBe('<REDACTED_API_KEY>');
+    expect(traceRes.sanitized[0].headers['x-csrf-token']).toBe('<REDACTED_API_KEY>');
+    expect(traceRes.sanitized[0].headers['x-session-token']).toBe('<REDACTED_API_KEY>');
+    expect(traceRes.sanitized[0].headers['api-key']).toBe('<REDACTED_API_KEY>');
+    expect(traceRes.sanitized[0].headers['x-amz-security-token']).toBe('<REDACTED_API_KEY>');
+    expect(traceRes.sanitized[0].headers['x-request-id']).toBe('req-safe-001');
+
+    const hostile = JSON.parse('{"__proto__":{"polluted":"yes"},"ok":"1"}') as Record<
+      string,
+      unknown
+    >;
+    const protoScan = redactUnknown(hostile, DEFAULT_REDACTION_RULES);
+    const out = protoScan.sanitized as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(false);
+    expect(out.polluted).toBeUndefined();
+    expect(out.ok).toBe('1');
+  });
+
+  it('redacts secrets at level 64 of a nested PlanNode tree (object + children[] depth > 120)', () => {
+    let plan: Record<string, unknown> = {
+      id: 'p-64',
+      nodeType: 'Seq Scan',
+      relation: 'leak_user@example.com',
+      children: [],
+    };
+    for (let i = 63; i >= 1; i -= 1) {
+      plan = {
+        id: `p-${i}`,
+        nodeType: 'Hash',
+        children: [plan],
+      };
+    }
+
+    const res = redactUnknown(plan, DEFAULT_REDACTION_RULES);
+    expect(res.redactedCount).toBe(1);
+    expect(JSON.stringify(res.sanitized)).not.toContain('leak_user@example.com');
+    expect(JSON.stringify(res.sanitized)).toContain('<REDACTED_EMAIL>');
   });
 });

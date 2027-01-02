@@ -62,6 +62,7 @@ export function useAnalyzerWorker(): UseAnalyzerWorkerResult {
       }
 
       if (response.type === 'ANALYZE_ERROR') {
+        setData(null);
         setError(response.error);
         setStatus('error');
         return;
@@ -101,21 +102,25 @@ export function useAnalyzerWorker(): UseAnalyzerWorkerResult {
     workerRef.current.postMessage(payload);
   }, []);
 
-  const analyzeText = useCallback(
-    (rawText: string, sourceName: string, nextRules?: RedactionRules) => {
+  const dispatchAnalyzeText = useCallback(
+    (
+      rawText: string,
+      sourceName: string,
+      requestId: number,
+      nextRules?: RedactionRules
+    ) => {
       const activeRules = nextRules ?? rules;
       if (nextRules) {
         setRules(nextRules);
       }
 
-      requestIdRef.current += 1;
       setFileName(sourceName);
       setError(null);
       setStatus('loading');
 
       postToWorker({
         type: 'ANALYZE_HAR',
-        requestId: requestIdRef.current,
+        requestId,
         rawText,
         rules: activeRules,
       });
@@ -123,10 +128,20 @@ export function useAnalyzerWorker(): UseAnalyzerWorkerResult {
     [postToWorker, rules]
   );
 
+  const analyzeText = useCallback(
+    (rawText: string, sourceName: string, nextRules?: RedactionRules) => {
+      requestIdRef.current += 1;
+      dispatchAnalyzeText(rawText, sourceName, requestIdRef.current, nextRules);
+    },
+    [dispatchAnalyzeText]
+  );
+
   const analyzeFile = useCallback(
     async (file: File, nextRules?: RedactionRules) => {
+      requestIdRef.current += 1;
+      const reqSeq = requestIdRef.current;
+
       if (file.size > MAX_HAR_BYTES) {
-        requestIdRef.current += 1;
         setFileName(file.name);
         setData(null);
         setError({
@@ -143,8 +158,15 @@ export function useAnalyzerWorker(): UseAnalyzerWorkerResult {
 
       try {
         const rawText = await file.text();
-        analyzeText(rawText, file.name, nextRules);
+        if (requestIdRef.current !== reqSeq) {
+          return;
+        }
+        dispatchAnalyzeText(rawText, file.name, reqSeq, nextRules);
       } catch {
+        if (requestIdRef.current !== reqSeq) {
+          return;
+        }
+        setData(null);
         setError({
           code: 'INVALID_JSON',
           message: `Could not read file "${file.name}".`,
@@ -152,7 +174,7 @@ export function useAnalyzerWorker(): UseAnalyzerWorkerResult {
         setStatus('error');
       }
     },
-    [analyzeText]
+    [dispatchAnalyzeText]
   );
 
   const reRedact = useCallback(

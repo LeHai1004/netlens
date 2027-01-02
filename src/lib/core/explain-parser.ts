@@ -999,22 +999,33 @@ interface SqliteRawRow {
 const SQLITE_TEXT_KEYWORD_RE =
   /^(?:QUERY\s+PLAN\b|SCAN\b|SEARCH\b|USE\s+TEMP\s+B-TREE\b|COMPOUND\b|LEFT-MOST\s+SUBQUERY\b|CO-ROUTINE\b|MATERIALIZE\b|MULTI-INDEX\b|MERGE\b|UNION\b|EXCEPT\b|INTERSECT\b|SCALAR\s+SUBQUERY\b|CORRELATED\s+SCALAR\s+SUBQUERY\b|LIST\s+SUBQUERY\b)/i;
 
-const SQLITE_TREE_PREFIX_RE = /^(?:[|\u2502\s]*)(?:\|--|`--|\u251c\u2500\u2500|\u2514\u2500\u2500|\+-|\\-)\s*(.+)$/;
-const SQLITE_TABULAR_ROW_RE = /^(\d+)\s*[|\t]\s*(\d+)\s*[|\t]\s*(\d+)\s*[|\t]\s*(.+)$/;
+const SQLITE_TREE_PREFIX_RE =
+  /^([|\u2502\s]*)(?:\|--|`--|\u251c\u2500\u2500|\u2514\u2500\u2500|\+-|\\-)\s*(.+)$/;
+const SQLITE_TABULAR_ROW_RE =
+  /^(\d+)(?:[ ]*\|[ ]*|\t+)(\d+)(?:[ ]*\|[ ]*|\t+)(\d+)(?:[ ]*\|[ ]*|\t+)(.+)$/;
 const SQLITE_HEADER_LINE_RE =
-  /^(?:QUERY\s+PLAN|id\s*[|\t]\s*parent\s*[|\t]\s*notused\s*[|\t]\s*detail|selectid\s*[|\t]\s*order\s*[|\t]\s*from\s*[|\t]\s*detail|[-+=\s|]+)$/i;
+  /^(?:QUERY[ ]+PLAN|id(?:[ ]*\|[ ]*|\t+)parent(?:[ ]*\|[ ]*|\t+)notused(?:[ ]*\|[ ]*|\t+)detail|selectid(?:[ ]*\|[ ]*|\t+)order(?:[ ]*\|[ ]*|\t+)from(?:[ ]*\|[ ]*|\t+)detail|[-+= \t|]+)$/i;
+
+function isSqliteJsonRow(item: unknown): item is Record<string, unknown> {
+  if (!isRecord(item) || typeof item['detail'] !== 'string') {
+    return false;
+  }
+  const hasModernCols =
+    hasNumericValue(item['id']) && hasNumericValue(item['parent']);
+  const hasLegacyCols =
+    hasNumericValue(item['selectid']) && hasNumericValue(item['from']);
+  return (
+    hasModernCols ||
+    hasLegacyCols ||
+    SQLITE_TEXT_KEYWORD_RE.test(item['detail'].trim())
+  );
+}
 
 function isSqliteJsonArray(value: unknown): value is Record<string, unknown>[] {
   if (!Array.isArray(value) || value.length === 0) {
     return false;
   }
-  const first = value[0];
-  if (!isRecord(first) || typeof first['detail'] !== 'string') {
-    return false;
-  }
-  return value.every(
-    (item) => isRecord(item) && typeof item['detail'] === 'string'
-  );
+  return value.every(isSqliteJsonRow);
 }
 
 function looksLikeSqliteExplainText(raw: string): boolean {
@@ -1043,7 +1054,7 @@ function looksLikeSqliteExplainText(raw: string): boolean {
       continue;
     }
     const treeMatch = line.match(SQLITE_TREE_PREFIX_RE);
-    if (treeMatch && SQLITE_TEXT_KEYWORD_RE.test(treeMatch[1].trim())) {
+    if (treeMatch && SQLITE_TEXT_KEYWORD_RE.test(treeMatch[2].trim())) {
       matchedSignals += 2;
       continue;
     }
@@ -1331,9 +1342,7 @@ function parseSqliteText(raw: string): AsyncResult<PlanNode, ParseError> {
       continue;
     }
 
-    const treeMatch = line.match(
-      /^([|\u2502\s]*)(?:\|--|`--|\u251c\u2500\u2500|\u2514\u2500\u2500|\+-|\\-)\s*(.+)$/
-    );
+    const treeMatch = line.match(SQLITE_TREE_PREFIX_RE);
     if (treeMatch) {
       const prefixLen = treeMatch[1].length;
       const detail = treeMatch[2].trim();
@@ -1433,7 +1442,10 @@ export function parseExplain(
       };
     }
 
-    if (textEncoder.encode(cleaned).byteLength > MAX_EXPLAIN_BYTES) {
+    if (
+      cleaned.length > MAX_EXPLAIN_BYTES ||
+      textEncoder.encode(cleaned).byteLength > MAX_EXPLAIN_BYTES
+    ) {
       return {
         ok: false,
         error: {

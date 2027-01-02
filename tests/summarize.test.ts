@@ -129,7 +129,7 @@ describe('summarizeForAI', () => {
   it('compresses sample slow-ecommerce.har findings under 300 tokens and 2 KB', () => {
     const rawHar = JSON.parse(
       readFileSync(
-        join(process.cwd(), 'src/samples/slow-ecommerce.har'),
+        join(process.cwd(), 'public/samples/slow-ecommerce.har'),
         'utf8'
       )
     );
@@ -169,7 +169,7 @@ describe('summarizeForAI', () => {
   it('compresses sample slow-query-explain.json findings under 300 tokens and 2 KB', () => {
     const rawExplain = JSON.parse(
       readFileSync(
-        join(process.cwd(), 'src/samples/slow-query-explain.json'),
+        join(process.cwd(), 'public/samples/slow-query-explain.json'),
         'utf8'
       )
     );

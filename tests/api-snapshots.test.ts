@@ -452,5 +452,48 @@ describe('/api/snapshots & /api/snapshots/[id]', () => {
     );
     expect(tooDeepRes.status).toBe(400);
     expect((await tooDeepRes.json()).error.code).toBe('VALIDATION_ERROR');
+
+    // 1,500-level plan must be rejected cleanly with 400 (no RangeError stack overflow)
+    let stackBomb: Record<string, unknown> = {
+      id: 'b-1500',
+      nodeType: 'Seq Scan',
+      actualTimeMs: 1,
+      estRows: 1,
+      actualRows: 1,
+      bufferHits: 0,
+      diskReads: 0,
+      children: [],
+    };
+    for (let i = 1499; i >= 1; i -= 1) {
+      stackBomb = {
+        id: `b-${i}`,
+        nodeType: 'Hash',
+        actualTimeMs: 1,
+        estRows: 1,
+        actualRows: 1,
+        bufferHits: 0,
+        diskReads: 0,
+        children: [stackBomb],
+      };
+    }
+
+    const stackBombRes = await POST(
+      makePostRequest({
+        kind: 'explain',
+        title: 'stack-bomb.json',
+        summaryStats: {
+          totalDurationMs: 1,
+          requestCount: 1,
+          flaggedCount: 0,
+          redactedCount: 0,
+        },
+        payload: {
+          kind: 'explain',
+          plan: stackBomb,
+        },
+      })
+    );
+    expect(stackBombRes.status).toBe(400);
+    expect((await stackBombRes.json()).error.code).toBe('VALIDATION_ERROR');
   });
 });

@@ -258,8 +258,8 @@ describe('runRules', () => {
     expect(findings[1].severity).toBe('warning');
   });
 
-  it('detects all 3 seeded bottlenecks in src/samples/slow-ecommerce.har', () => {
-    const samplePath = resolve(process.cwd(), 'src/samples/slow-ecommerce.har');
+  it('detects all 3 seeded bottlenecks in public/samples/slow-ecommerce.har', () => {
+    const samplePath = resolve(process.cwd(), 'public/samples/slow-ecommerce.har');
     const rawHar = readFileSync(samplePath, 'utf8');
     const parsed = parseHar(rawHar);
     expect(parsed.ok).toBe(true);
@@ -290,10 +290,10 @@ describe('runRules', () => {
     );
   });
 
-  it('detects SEQ_SCAN_HEAVY and ROW_EST_MISMATCH in src/samples/slow-query-explain.json', () => {
+  it('detects SEQ_SCAN_HEAVY and ROW_EST_MISMATCH in public/samples/slow-query-explain.json', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/slow-query-explain.json'
+      'public/samples/slow-query-explain.json'
     );
     const rawExplain = readFileSync(samplePath, 'utf8');
     const parsed = parseExplain(rawExplain);
@@ -451,7 +451,7 @@ describe('runRules', () => {
   it('detects SEQ_SCAN_HEAVY and ROW_EST_MISMATCH in SQL Server .sqlplan sample', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/sqlserver-slow-plan.sqlplan'
+      'public/samples/sqlserver-slow-plan.sqlplan'
     );
     const rawXml = readFileSync(samplePath, 'utf8');
     const parsed = parseExplain(rawXml);
@@ -472,7 +472,7 @@ describe('runRules', () => {
   it('detects SEQ_SCAN_HEAVY in MySQL EXPLAIN FORMAT=JSON sample without false positives on eq_ref', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/mysql-slow-explain.json'
+      'public/samples/mysql-slow-explain.json'
     );
     const rawJson = readFileSync(samplePath, 'utf8');
     const parsed = parseExplain(rawJson);
@@ -492,7 +492,7 @@ describe('runRules', () => {
   it('detects SEQ_SCAN_HEAVY warning in SQLite EXPLAIN QUERY PLAN sample without flagging indexed searches', () => {
     const samplePath = resolve(
       process.cwd(),
-      'src/samples/sqlite-slow-plan.json'
+      'public/samples/sqlite-slow-plan.json'
     );
     const rawJson = readFileSync(samplePath, 'utf8');
     const parsed = parseExplain(rawJson);

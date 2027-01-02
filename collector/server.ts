@@ -7,10 +7,12 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import {
   DEFAULT_REDACTION_RULES,
+  isSensitiveApiKeyHeader,
   redactTrace,
 } from '../src/lib/core/redactor.ts';
 import {
   RULES_CONFIG,
+  extractPathname,
   normalizeSqlTemplate,
   runRules,
 } from '../src/lib/core/rules.ts';
@@ -126,12 +128,6 @@ class InvalidJsonError extends Error {
   }
 }
 
-function extractPathname(route: string): string {
-  const withoutHash = route.split('#')[0] ?? route;
-  const pathname = withoutHash.split('?')[0] ?? withoutHash;
-  return pathname || '/';
-}
-
 function resolveTimestampMs(
   raw: IngestPayload['timestamp'],
   fallbackMs: number
@@ -231,7 +227,10 @@ function stripForbiddenHeaders(headers?: Record<string, string>): {
     ) {
       continue;
     }
-    if (FORBIDDEN_HEADER_NAMES.has(normalized)) {
+    if (
+      FORBIDDEN_HEADER_NAMES.has(normalized) ||
+      isSensitiveApiKeyHeader(normalized)
+    ) {
       strippedCount += 1;
       continue;
     }

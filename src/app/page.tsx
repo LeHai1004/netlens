@@ -79,7 +79,10 @@ export default function HomePage() {
   );
 
   const shareDraft = useMemo<ShareDraft | null>(() => {
-    if (activeTab === 'sql' && sql.analysis) {
+    const buildExplainDraft = (): ShareDraft | null => {
+      if (!sql.analysis) {
+        return null;
+      }
       return {
         kind: 'explain',
         defaultTitle: sql.analysis.sourceName,
@@ -92,6 +95,13 @@ export default function HomePage() {
         payload: { kind: 'explain', plan: sql.analysis.plan },
         aiResult: sqlAi.diagnosis,
       };
+    };
+
+    if (activeTab === 'sql') {
+      const explainDraft = buildExplainDraft();
+      if (explainDraft) {
+        return explainDraft;
+      }
     }
 
     if (worker.status === 'success' && worker.data && worker.data.spans.length > 0) {
@@ -117,22 +127,7 @@ export default function HomePage() {
       };
     }
 
-    if (sql.analysis) {
-      return {
-        kind: 'explain',
-        defaultTitle: sql.analysis.sourceName,
-        summaryStats: {
-          totalDurationMs: sql.analysis.plan.actualTimeMs,
-          requestCount: 1,
-          flaggedCount: sql.analysis.findings.length,
-          redactedCount: 0,
-        },
-        payload: { kind: 'explain', plan: sql.analysis.plan },
-        aiResult: sqlAi.diagnosis,
-      };
-    }
-
-    return null;
+    return buildExplainDraft();
   }, [
     activeTab,
     harAi.diagnosis,
