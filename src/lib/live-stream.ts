@@ -10,6 +10,12 @@ import { getSpanHealth } from '@/components/waterfall/helpers';
 import type { EnrichedSpan } from '@/components/waterfall/WaterfallList';
 
 export const COLLECTOR_BASE_URL = 'http://127.0.0.1:3001';
+export const COLLECTOR_RELEASES_URL =
+  'https://github.com/LeHai1004/netlens/releases/latest';
+export const COLLECTOR_EXE_DOWNLOAD_URL =
+  'https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector-win-x64.exe';
+export const COLLECTOR_CJS_DOWNLOAD_URL =
+  'https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector.cjs';
 export const COLLECTOR_MAX_BUFFER = 200;
 export const POLL_INTERVAL_MS = 1500;
 export const POLL_TIMEOUT_MS = 1300;
@@ -65,6 +71,21 @@ export function isLocalHttpOrigin(protocol: string, hostname: string): boolean {
     normalized === '[::1]' ||
     normalized === '::1'
   );
+}
+
+/**
+ * Chromium/Edge/Firefox allow secure HTTPS pages (e.g. https://netlens-three.vercel.app)
+ * as well as local HTTP loopback pages to reach http://127.0.0.1:3001 when the
+ * Local Agent responds with exact-origin CORS + Access-Control-Allow-Private-Network.
+ */
+export function canPollLocalCollector(
+  protocol: string,
+  hostname: string
+): boolean {
+  if (isLocalHttpOrigin(protocol, hostname)) {
+    return true;
+  }
+  return protocol === 'https:' && hostname.trim().length > 0;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

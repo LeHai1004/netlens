@@ -9,6 +9,7 @@ import {
   Copy,
   Cpu,
   Database,
+  Download,
   Play,
   Terminal,
   Trash2,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import type { Locale } from '@/lib/i18n';
+import { COLLECTOR_EXE_DOWNLOAD_URL } from '@/lib/live-stream';
 import { Reveal } from './Reveal';
 
 type DbId = 'postgres' | 'sqlserver' | 'mysql' | 'sqlite';
@@ -745,19 +747,30 @@ export function InteractiveSqlAndLiveSection({ locale }: { locale: Locale }) {
                 </h2>
                 <p className="text-pretty text-base leading-relaxed text-zinc-400 sm:text-lg">
                   {isVi
-                    ? 'Chạy Local Collector độc lập (127.0.0.1:3001, bộ đệm RAM 200 sự kiện, 0 thư viện ngoài) và dán đoạn middleware dev cho 1 trong 6 nền tảng phổ biến.'
-                    : 'Run the zero-dependency loopback collector on 127.0.0.1:3001 (200-event RAM ring buffer) and drop in a dev-only snippet for any of 6 backend stacks.'}
+                    ? 'Chỉ cần tải 1 file NetLens Local Agent (.exe) mở cổng 127.0.0.1:3001 — không cần clone repo hay cài Node.js, trang web này tự động bắt log & N+1 trực tiếp cho 6 nền tảng backend.'
+                    : 'Just run the single-file NetLens Local Agent (.exe) on 127.0.0.1:3001—no git clone or Node.js required. This web app connects directly to capture live API & N+1 SQL across 6 stacks.'}
                 </p>
               </div>
 
-              <Link
-                href="/app?mode=live"
-                className="inline-flex items-center gap-2 self-start rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/30 hover:bg-white/[0.08] lg:self-auto"
-              >
-                <Activity className="size-3.5 text-emerald-400" aria-hidden="true" />
-                <span>{isVi ? 'Mở Live Stream & 6 Snippet đầy đủ' : 'Open Live Stream & 6 Snippets'}</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                <a
+                  href={COLLECTOR_EXE_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>{isVi ? 'Tải .exe Agent' : 'Download .exe Agent'}</span>
+                </a>
+                <Link
+                  href="/app?mode=live"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/30 hover:bg-white/[0.08]"
+                >
+                  <Activity className="size-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>{isVi ? 'Mở Live Stream' : 'Open Live Stream'}</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </Reveal>
 

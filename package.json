@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "collector": "node collector/server.ts",
+    "collector:build-exe": "node collector/build-exe.mjs",
     "typecheck:collector": "tsc -p collector/tsconfig.json --noEmit"
   },
   "dependencies": {

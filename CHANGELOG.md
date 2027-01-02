@@ -4,6 +4,16 @@ All notable changes to **NetLens** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2027-01-02
+
+### Added
+- **Standalone NetLens Local Agent (`.exe` & `.cjs`):**
+  - Added `collector/entry-standalone.ts` and `collector/build-exe.mjs` (Node 24 SEA + `esbuild` + `postject`) to package `netlens-collector-win-x64.exe` (Windows zero-clone, zero-Node executable), `netlens-collector.cjs` (cross-platform single file), and `SHA256SUMS.txt`.
+  - Added automated GitHub Actions release workflow (`.github/workflows/release.yml`) to build, smoke-test, and publish Windows `.exe` + `.cjs` + checksums automatically on `v*` tags.
+- **Direct Hosted Web → Local Agent Live Stream:**
+  - Upgraded `collector/server.ts` CORS allowlist with exact origin `https://netlens-three.vercel.app` and Chrome Private Network Access (`Access-Control-Allow-Private-Network: true`) while continuing to reject unauthorized origins (`403`).
+  - Upgraded `useLiveStream` and `LiveStreamView` so `https://netlens-three.vercel.app/app?mode=live` automatically connects to `http://127.0.0.1:3001` as soon as the user launches the `.exe` Agent, with direct download buttons in both Live Stream and Landing `#cai-dat`.
+
 ## [1.0.0] - 2027-01-02
 
 Initial public release of **NetLens — Local-First HAR & Multi-DB SQL Performance Observability**.

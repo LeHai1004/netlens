@@ -1,0 +1,106 @@
+name: Release Local Agent
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing git tag to publish/update (e.g. v1.1.0)'
+        required: true
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows .exe Agent & Publish GitHub Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & test collector
+        run: |
+          npm run typecheck:collector
+          npx vitest run tests/collector.test.ts tests/live-stream.test.ts
+
+      - name: Build standalone Windows .exe and cross-platform .cjs
+        run: npm run collector:build-exe
+
+      - name: Smoke-test freshly built Windows .exe
+        shell: pwsh
+        run: |
+          $env:COLLECTOR_PORT = "3019"
+          $proc = Start-Process -FilePath "collector/dist/netlens-collector-win-x64.exe" -ArgumentList "--no-open" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 2
+          try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:3019/health" -Method Get
+            if ($health.status -ne "ok") { throw "Health check failed" }
+            $opt = Invoke-WebRequest -Uri "http://127.0.0.1:3019/api/events" -Method Options -Headers @{
+              "Origin" = "https://netlens-three.vercel.app"
+              "Access-Control-Request-Private-Network" = "true"
+            }
+            if ($opt.StatusCode -ne 204) { throw "PNA preflight failed" }
+            Write-Host "Smoke test passed: /health ok, PNA preflight 204"
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Publish or update GitHub Release with binaries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:REF_NAME }
+          $notesPath = "collector/dist/RELEASE_NOTES.md"
+          $notesTemplate = @'
+          ## NetLens __TAG__ — Local-First HAR, Multi-DB SQL & 1-Click Local Agent
+
+          **Live Web App:** https://netlens-three.vercel.app  
+          **Web Analyzer:** https://netlens-three.vercel.app/app  
+          **25s Product Film:** https://netlens-three.vercel.app/demo/netlens-demo.mp4
+
+          ### Download NetLens Local Agent (Zero Clone, Zero Node.js)
+          - **Windows (`x64`):** Download `netlens-collector-win-x64.exe` below and double-click it to start `http://127.0.0.1:3001` — then use **Live Stream** directly on https://netlens-three.vercel.app/app?mode=live (Chrome / Edge / Firefox).
+          - **macOS / Linux:** Download `netlens-collector.cjs` and run `node netlens-collector.cjs`.
+          - **Verify integrity:** Check `SHA256SUMS.txt`.
+
+          ### Highlights
+          - **0-Byte Local Privacy Shield:** Parses Chrome/Edge `.har` captures (up to `30 MB`) inside a browser Web Worker and redacts 5 secret classes with live Before vs After diff proof.
+          - **Interactive HTTP Waterfall & 2-Tier Rule Engine:** Detects N+1 SQL loops, Duplicate API calls, Heavy Payloads (`>300 KB`), and Slow Server TTFB (`>500 ms`) with bilingual EN/VI fixes.
+          - **Multi-DB SQL EXPLAIN Tree (4 Engines):** PostgreSQL JSON, SQL Server `.sqlplan` XML, MySQL/MariaDB `EXPLAIN FORMAT=JSON`, and SQLite `EXPLAIN QUERY PLAN`.
+          - **Compact AI Diagnosis & Zero-Auth Snapshots:** `99.6%` token reduction (`~45,000` -> `~180` double-redacted tokens) and capability URLs (`/s/[id]`) with Layer-2 server re-redaction + `SHA-256` delete tokens.
+          - **Direct Web-to-Local Live Stream:** Exact-origin CORS + Chrome Private Network Access (`Access-Control-Allow-Private-Network: true`) with 6 dev-only backend middleware snippets.
+
+          See full history in [CHANGELOG.md](./CHANGELOG.md).
+          '@
+          ($notesTemplate -replace '(?m)^          ', '').Replace('__TAG__', $tag) | Set-Content -Path $notesPath -Encoding UTF8
+
+          $assets = @(
+            "collector/dist/netlens-collector-win-x64.exe",
+            "collector/dist/netlens-collector.cjs",
+            "collector/dist/SHA256SUMS.txt"
+          )
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            gh release edit $tag --title "NetLens $tag" --notes-file $notesPath --latest
+          } else {
+            gh release create $tag @assets --title "NetLens $tag" --notes-file $notesPath --latest
+          }

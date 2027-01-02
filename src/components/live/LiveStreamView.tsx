@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  Download,
   Pause,
   Play,
   Plus,
@@ -20,6 +21,8 @@ import type { LiveConnectionStatus } from '@/hooks/useLiveStream';
 import type { Dictionary, Locale } from '@/lib/i18n';
 import {
   COLLECTOR_BASE_URL,
+  COLLECTOR_CJS_DOWNLOAD_URL,
+  COLLECTOR_EXE_DOWNLOAD_URL,
   type LiveStreamEvent,
   formatEventTime,
   toEnrichedSpan,
@@ -220,22 +223,45 @@ export function LiveStreamView({
                   : dict.live.offlineBannerBody}
               </p>
             </div>
-            <CopyButton
-              value={localRunCommands}
-              label={dict.live.copyCmd}
-              copiedLabel={dict.redaction.copied}
-              unavailableLabel={dict.redaction.copyUnavailable}
-            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={COLLECTOR_EXE_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>{dict.live.downloadExe}</span>
+              </a>
+              <a
+                href={COLLECTOR_CJS_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white"
+              >
+                <Download className="size-3.5 text-sky-400" aria-hidden="true" />
+                <span>{dict.live.downloadCjs}</span>
+              </a>
+              {connectionStatus === 'disconnected' && (
+                <CopyButton
+                  value={localRunCommands}
+                  label={dict.live.copyCmd}
+                  copiedLabel={dict.redaction.copied}
+                  unavailableLabel={dict.redaction.copyUnavailable}
+                />
+              )}
+            </div>
           </div>
 
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-zinc-200">
-              <span className="mr-2 text-muted"># 1. Collector (:3001)</span>
-              <code className="text-emerald-300">npm.cmd run collector</code>
+              <span className="mr-2 text-muted"># Windows (0 clone, 0 Node):</span>
+              <code className="text-emerald-300">netlens-collector-win-x64.exe</code>
             </div>
             <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-zinc-200">
-              <span className="mr-2 text-muted"># 2. Web UI (:3000)</span>
-              <code className="text-blue-300">npm.cmd run dev</code>
+              <span className="mr-2 text-muted"># macOS / Linux (1 file):</span>
+              <code className="text-blue-300">node netlens-collector.cjs</code>
             </div>
           </div>
 

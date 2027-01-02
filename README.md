@@ -121,15 +121,15 @@ npm run dev
 
 Open `http://localhost:3000`. Built-in samples (`slow-ecommerce.har` plus PostgreSQL, SQL Server, MySQL, and SQLite execution plans) work immediately with one click—no database or AI API key required for local analysis.
 
-### 2. Optional: Enable Local Live Stream Collector
+### 2. Optional: Enable Local Live Stream (Zero Clone — 1-Click `.exe` Agent)
 
-In a second terminal (requires **Node.js 24+**):
+You do **not** need to clone this repo or install Node.js to use Live Stream on `https://netlens-three.vercel.app/app?mode=live`:
 
-```bash
-npm run collector
-```
+- **Windows:** Download [`netlens-collector-win-x64.exe`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector-win-x64.exe) from GitHub Releases and double-click it. It starts `127.0.0.1:3001` and opens the live dashboard automatically (Chrome / Edge / Firefox).
+- **macOS / Linux:** Download [`netlens-collector.cjs`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector.cjs) and run `node netlens-collector.cjs`.
+- **From source (Node.js 24+):** Run `npm run collector` in a second terminal.
 
-Switch the top bar to **Local Live Stream** and copy the dev-only middleware snippet for **ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, or **Spring Boot** from the **Quick Connect** panel.
+Copy the dev-only middleware snippet for **ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, or **Spring Boot** from the **Quick Connect** panel.
 
 ### 3. Environment Variables (Optional for AI & Shared Snapshots)
 
