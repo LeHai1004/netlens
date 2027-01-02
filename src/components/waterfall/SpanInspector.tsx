@@ -1,9 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, ChevronDown, Terminal, TriangleAlert } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Database,
+  Terminal,
+  X,
+} from 'lucide-react';
 
 import { Badge } from '@/components/ui/Badge';
+import { FindingCard } from '@/components/ui/FindingCard';
 import type { Dictionary } from '@/lib/i18n';
 
 import { formatBytes, formatDuration } from './helpers';
@@ -12,6 +20,7 @@ import type { EnrichedSpan } from './WaterfallList';
 interface SpanInspectorProps {
   selected: EnrichedSpan | null;
   dict: Dictionary;
+  onClose?: () => void;
 }
 
 const TIMING_SEGMENTS = [
@@ -21,7 +30,7 @@ const TIMING_SEGMENTS = [
   { key: 'downloadMs', label: 'Download', color: 'bg-teal-400' },
 ] as const;
 
-export function SpanInspector({ selected, dict }: SpanInspectorProps) {
+export function SpanInspector({ selected, dict, onClose }: SpanInspectorProps) {
   const [showHeaders, setShowHeaders] = useState(false);
 
   if (!selected) {
@@ -47,17 +56,29 @@ export function SpanInspector({ selected, dict }: SpanInspectorProps) {
           <Terminal className="size-4 text-blue-300" />
           {dict.waterfall.inspector.title}
         </h2>
-        <Badge
-          tone={
-            health === 'critical'
-              ? 'red'
-              : health === 'warning'
-                ? 'amber'
-                : 'emerald'
-          }
-        >
-          {dict.waterfall.health[health]}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge
+            tone={
+              health === 'critical'
+                ? 'red'
+                : health === 'warning'
+                  ? 'amber'
+                  : 'emerald'
+            }
+          >
+            {dict.waterfall.health[health]}
+          </Badge>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close inspector"
+              className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-4 p-4">
@@ -149,38 +170,59 @@ export function SpanInspector({ selected, dict }: SpanInspectorProps) {
             {dict.waterfall.inspector.findingsHeading}
           </h3>
           {findings.length === 0 ? (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-              <Check className="size-4 shrink-0" />
-              {dict.waterfall.inspector.noFindings}
-            </p>
+            span.status >= 500 ? (
+              <p className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs leading-relaxed text-red-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-300" />
+                <span>{dict.waterfall.inspector.httpServerError(span.status)}</span>
+              </p>
+            ) : span.status >= 400 ? (
+              <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                <span>{dict.waterfall.inspector.httpClientError(span.status)}</span>
+              </p>
+            ) : (
+              <p className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                <Check className="size-4 shrink-0" />
+                {dict.waterfall.inspector.noFindings}
+              </p>
+            )
           ) : (
             <div className="space-y-2">
-              {findings.map((finding) => {
-                const isCritical = finding.severity === 'critical';
-                return (
-                  <div
-                    key={finding.id}
-                    className={`rounded-lg border p-3 text-xs ${
-                      isCritical
-                        ? 'border-red-500/30 bg-red-500/10'
-                        : 'border-amber-500/30 bg-amber-500/10'
-                    }`}
-                  >
-                    <p
-                      className={`flex items-center gap-1.5 font-mono font-semibold ${
-                        isCritical ? 'text-red-300' : 'text-amber-300'
-                      }`}
-                    >
-                      <TriangleAlert className="size-3.5 shrink-0" />
-                      {finding.ruleId}
-                    </p>
-                    <p className="mt-1 text-zinc-200">{finding.summary}</p>
-                  </div>
-                );
-              })}
+              {findings.map((finding) => (
+                <FindingCard key={finding.id} finding={finding} dict={dict} />
+              ))}
             </div>
           )}
         </div>
+
+        {span.sqlSpans.length > 0 && (
+          <div className="space-y-2 border-t border-line pt-3">
+            <h3 className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
+              <Database className="size-3.5 text-blue-300" />
+              {dict.waterfall.inspector.sqlHeading} ({span.sqlSpans.length})
+            </h3>
+            <div className="max-h-44 space-y-1.5 overflow-y-auto">
+              {span.sqlSpans.slice(0, 20).map((sql, idx) => (
+                <div
+                  key={`${sql.template}-${idx}`}
+                  className="flex items-start justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-2 font-mono text-[11px]"
+                >
+                  <code className="min-w-0 flex-1 break-all text-zinc-300">
+                    {sql.template}
+                  </code>
+                  <span className="shrink-0 whitespace-nowrap text-muted">
+                    {sql.count > 1 && (
+                      <span className="mr-1.5 text-amber-300">
+                        {dict.waterfall.inspector.sqlTimes(sql.count)}
+                      </span>
+                    )}
+                    {Math.round(sql.durationMs)}ms
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="border-t border-line pt-3">
           <h3 className="text-xs font-medium text-zinc-200">

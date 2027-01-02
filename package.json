@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "collector": "node collector/server.ts",
+    "typecheck:collector": "tsc -p collector/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.2.4",

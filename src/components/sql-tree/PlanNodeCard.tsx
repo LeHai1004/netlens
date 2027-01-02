@@ -23,7 +23,14 @@ const BADGE_TONE: Record<SqlNodeTone, 'red' | 'amber' | 'emerald' | 'blue'> = {
 };
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
-  const { plan, tone, badgeText, rowsRemovedText, estVsActualText } = data;
+  const {
+    plan,
+    tone,
+    badgeText,
+    sqliteStrategyHint,
+    rowsRemovedText,
+    estVsActualText,
+  } = data;
   const title = plan.relation
     ? `${plan.nodeType} on ${plan.relation}`
     : plan.nodeType;
@@ -52,11 +59,21 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
         {title}
       </p>
 
-      <p className="mt-2 font-mono text-[11px] text-muted">
-        actual:{' '}
-        <span className="text-zinc-100">{plan.actualTimeMs.toFixed(1)}ms</span>{' '}
-        · {Math.round(plan.actualRows).toLocaleString('en-US')} rows
-      </p>
+      {plan.dialect === 'sqlite' ? (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          {sqliteStrategyHint}
+        </p>
+      ) : (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          {plan.isEstimated ? 'cost: ' : 'actual: '}
+          <span className="text-zinc-100">
+            {plan.isEstimated
+              ? plan.actualTimeMs.toFixed(1)
+              : `${plan.actualTimeMs.toFixed(1)}ms`}
+          </span>{' '}
+          · {Math.round(plan.actualRows).toLocaleString('en-US')} rows
+        </p>
+      )}
 
       {rowsRemovedText && (
         <p className="mt-1 font-mono text-[11px] text-red-300/90">

@@ -15,7 +15,6 @@ export type ApiErrorCode =
 export interface JsonBodyReadOk {
   ok: true;
   data: unknown;
-  byteLength: number;
 }
 
 export interface JsonBodyReadError {
@@ -33,6 +32,19 @@ const BASE_SECURITY_HEADERS: Record<string, string> = {
 };
 
 export function getClientIp(request: Request): string {
+  const vercelIp = request.headers
+    .get('x-vercel-forwarded-for')
+    ?.split(',')[0]
+    ?.trim();
+  if (vercelIp) {
+    return vercelIp;
+  }
+
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) {
+    return cfIp;
+  }
+
   const realIp = request.headers.get('x-real-ip')?.trim();
   if (realIp) {
     return realIp;
@@ -40,9 +52,12 @@ export function getClientIp(request: Request): string {
 
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) {
-      return first;
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
     }
   }
 
@@ -198,7 +213,6 @@ export async function readJsonBodyWithLimit(
     return {
       ok: true,
       data,
-      byteLength: bytes.byteLength,
     };
   } catch {
     return {

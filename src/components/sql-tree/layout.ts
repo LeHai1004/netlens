@@ -7,9 +7,9 @@ export type SqlNodeTone = 'critical' | 'warning' | 'indexed' | 'neutral';
 
 export type PlanNodeCardData = {
   plan: PlanNode;
-  rootTimeMs: number;
   tone: SqlNodeTone;
   badgeText: string;
+  sqliteStrategyHint: string;
   rowsRemovedText?: string;
   estVsActualText?: string;
   hasParent: boolean;
@@ -41,7 +41,13 @@ export function getNodeTone(
   if (nodeFindings.some((f) => f.severity === 'warning')) {
     return 'warning';
   }
-  if (node.nodeType.toLowerCase().includes('index')) {
+  const lower = node.nodeType.toLowerCase();
+  if (
+    (lower.includes('index') || lower.includes('primary key search')) &&
+    !lower.includes('clustered index scan') &&
+    !lower.includes('full index scan') &&
+    !lower.includes('automatic index')
+  ) {
     return 'indexed';
   }
   return 'neutral';
@@ -127,11 +133,16 @@ export function buildPlanFlowGraph(
     const sharePct =
       rootTimeMs > 0 ? Math.round((node.actualTimeMs / rootTimeMs) * 100) : 0;
 
+    const hasScanFinding = nodeFindings.some(
+      (f) => f.ruleId === 'SEQ_SCAN_HEAVY'
+    );
     const badgeText =
       tone === 'critical'
         ? dict.sqlTree.bottleneckBadge(sharePct)
         : tone === 'warning'
-          ? dict.sqlTree.mismatchBadge
+          ? hasScanFinding
+            ? dict.sqlTree.scanWarnBadge
+            : dict.sqlTree.mismatchBadge
           : tone === 'indexed'
             ? dict.sqlTree.indexedBadge
             : dict.sqlTree.okBadge;
@@ -142,9 +153,9 @@ export function buildPlanFlowGraph(
       position: { x, y },
       data: {
         plan: node,
-        rootTimeMs,
         tone,
         badgeText,
+        sqliteStrategyHint: dict.sqlTree.sqliteStrategyHint,
         rowsRemovedText:
           node.rowsRemoved && node.rowsRemoved > 0
             ? dict.sqlTree.rowsRemoved(formatNumber(node.rowsRemoved))

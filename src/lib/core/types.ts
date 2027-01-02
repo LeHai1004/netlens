@@ -32,10 +32,14 @@ export interface TraceSpan {
   sqlSpans: SqlSpan[]; // rỗng [] nếu chỉ đọc từ .har
 }
 
+export type SqlExplainDialect = 'postgresql' | 'sqlserver' | 'mysql' | 'sqlite';
+
 export interface PlanNode {
   id: string;
   nodeType: string;
   relation?: string;
+  dialect?: SqlExplainDialect;
+  isEstimated?: boolean;
   actualTimeMs: number;
   estRows: number;
   actualRows: number;
@@ -84,6 +88,7 @@ export interface ParseError {
 
 export interface CompactAISummary {
   kind: 'har' | 'explain';
+  dialect?: SqlExplainDialect;
   totalDurationMs: number;
   requestCount: number;
   findings: Array<{

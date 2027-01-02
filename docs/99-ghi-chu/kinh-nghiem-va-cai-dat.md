@@ -28,9 +28,10 @@ npm.cmd install lucide-react zod @xyflow/react
 npm.cmd install -D vitest @types/node
 ```
 
-### C. Các gói dự kiến cài thêm ở Phase 3–4 *(sẽ cập nhật khi tới bước)*
-- **Bước 12 (DB & Rate-limit):** `drizzle-orm`, `drizzle-kit`, driver PostgreSQL (`@neondatabase/serverless` hoặc `pg`), `@upstash/redis`, `nanoid`.
-- **Bước 16 (Local Collector):** `tsx` (chạy `collector/server.ts` riêng ở `localhost:3001`).
+### C. Các gói đã cài thêm ở Phase 3–4
+- **Bước 12 (DB & Rate-limit):** `drizzle-orm`, `postgres`, `nanoid`, `@upstash/redis`, `@upstash/ratelimit`, `drizzle-kit` (dev).
+- **Bước 16 (Local Collector):** **0 gói mới** — tận dụng Node `v24.15.0` chạy thẳng `node collector/server.ts` bằng native TypeScript type-stripping + `node:http`.
+- **Bước 18b (Multi-DB SQL EXPLAIN):** **0 gói mới** — tự viết bộ XML parser Pure TS nội bộ cho SQL Server `.sqlplan` (chặn `<!DOCTYPE`/`<!ENTITY`) và chuẩn hóa MySQL/MariaDB `EXPLAIN FORMAT=JSON`.
 
 ---
 
@@ -43,8 +44,8 @@ npm.cmd install -D vitest @types/node
    - *Lỗi gặp:* Đếm cứng `14 sensitive fields`, fix cứng `Est. Payload Saved: 412 KB`, và để dính nhãn `slow-ecommerce.har` sang cả Tab 3 SQL EXPLAIN.
    - *Bài học:* Bản Figma chỉ dùng tham khảo **màu sắc & bố cục**. Khi code thật, **mọi con số KPI và số trường redact phải tính động 100% từ dữ liệu thật**, và mỗi loại input (`.har` vs `EXPLAIN JSON`) phải có luồng nạp riêng biệt.
 3. **Cache `.next` bị kẹt sau lần build lỗi (Turbopack):**
-   - *Triệu chứng:* Lần build sau vẫn báo lại đúng port cũ bị lỗi kết nối.
-   - *Cách xử lý:* Xóa sạch thư mục `.next` (`Remove-Item -Recurse -Force .next`) rồi chạy lại `npm.cmd run build`.
+   - *Triệu chứng:* Lần build sau vẫn báo lại đúng port cũ bị lỗi kết nối (rất nhanh trong ~40–80ms vì replay lỗi đã cache).
+   - *Cách xử lý:* Nếu `next dev` đang chạy ở terminal khác, chỉ cần xóa `.next\cache\turbopack` và `.next\turbopack` (giữ nguyên `.next\dev`) rồi chạy lại `npm.cmd run build`; nếu không chạy `next dev` thì xóa hẳn `.next`.
 4. **`next dev` tự sửa file `AGENTS.md`:**
    - *Nguyên nhân:* Next.js 16 tự chèn/cập nhật block nhắc nhở agent.
    - *Bài học:* Luôn chạy `git status` trước khi `git add` — chỉ stage đúng file thuộc bước đang làm, tránh `git add .` mù quáng.
@@ -53,6 +54,29 @@ npm.cmd install -D vitest @types/node
 6. **Chống giật trình duyệt & phình bundle JS:**
    - File dữ liệu mẫu (`slow-ecommerce.har`, `slow-query-explain.json`) đặt trong `public/samples/` rồi `fetch()` khi người dùng bấm nút, **không** `import` trực tiếp vào code trang chủ.
    - Bảng diff chỉ render mặc định **10 dòng** và giới hạn tối đa **200 dòng** để không làm đơ DOM khi file `.har` lớn.
+7. **Sót trạng thái hiển thị cho HTTP `4xx` / `5xx` khi `findings.length === 0` (lộ ra khi test thực chiến với AgentDeck):**
+   - *Lỗi sót:* Bộ lọc `Có lỗi` lọc theo `findings.length > 0 || status >= 400`, nên `400`/`404`/`500` lọt vào tab `Có lỗi`, nhưng:
+     - Cột **Cảnh báo** trong bảng Live Stream mới xử lý `>= 500` (`Lỗi 5xx`), chưa có nhánh `>= 400` → dòng `400`/`404` hiện badge xanh **`Ổn`** ngay cạnh mã HTTP `400`/`404`.
+     - Khung **Chi tiết Request (`SpanInspector`)** chỉ kiểm tra `findings.length === 0` → dù HTTP là `500` hay `404`, hộp bên phải vẫn hiện xanh lá **`✓ Không kích hoạt luật lỗi nào. Request hoạt động ổn.`**.
+     - Cột số **SQL** của lỗi N+1 mức `warning` (vàng) lại tô chữ đỏ giống `critical`.
+   - *Cách sửa:* Bổ sung nhãn `Lỗi 4xx` (vàng) ở `LiveStreamView.tsx`, đồng bộ màu số cột SQL theo mức `warning`/`critical`, và tách 3 nhánh hiển thị trong `SpanInspector.tsx` khi `findings.length === 0` (`>= 500` khung đỏ, `>= 400` khung vàng, `< 400` mới hiện khung xanh).
+   - *Bài học:* **Bộ lọc (Filter), Badge bảng và Panel chi tiết phải dùng chung một ma trận trạng thái** (`findings` + `HTTP 4xx/5xx`), tránh cảnh tab "Có lỗi" nhưng bên trong lại khen "Hoạt động ổn".
+8. **Rule Engine bỏ sót N+1 trên DB local do đặt ngưỡng thời gian cứng (`>= 100ms`):**
+   - *Lỗi sót:* Ban đầu luật `N_PLUS_ONE_SQL` đòi hỏi vừa lặp `>= 5` lần vừa tổng SQL `>= 100ms`. Khi chạy trên DB local ít dữ liệu hoặc ORM logger trả `0ms`, request lặp 17–22 câu SQL chỉ mất 4ms nên bị bỏ lọt hoàn toàn.
+   - *Cách sửa:* Nâng cấp luật **2 tầng** — `warning` (vàng) ngay khi lặp `>= 5` lần dù `0ms`, `critical` (đỏ) khi tổng SQL `>= 100ms` hoặc `>= 20` lần hoặc tổng request `>= 300ms`; chuẩn hóa thêm `@p0` (EF Core), `:param`, `IN (?, ?, ?)` → `IN (?)` và bỏ qua lệnh điều khiển (`BEGIN`/`COMMIT`/`ROLLBACK`/`PRAGMA`/`SET`/`SELECT 1`). Áp dụng tư duy 2 tầng tương tự cho `SEQ_SCAN_HEAVY` (`warning` từ `100` dòng bị lọc, `critical` từ `> 1.000` dòng).
+9. **Đo `payloadBytes` chỉ bằng header `Content-Length` dễ về `0` ở middleware backend:**
+   - *Lỗi sót (khi nối middleware Fastify/Node):* Đọc `Content-Length` ở giai đoạn `onResponse` thường về `0` khi server trả dạng `Transfer-Encoding: chunked` hoặc từ error handler → luật `HEAVY_PAYLOAD` không bao giờ nổ.
+   - *Cách sửa:* Đo đúng byte thực (`Buffer.byteLength(payload, 'utf8')`) ở hook trước khi gửi (`onSend`), chỉ dùng `Content-Length` làm fallback.
+10. **Những điểm sót bảo mật & kỹ thuật đã phát hiện qua Review độc lập (Bước 15 & Bước 19):**
+    - **Rò rỉ Postgres connection pool trên Vercel Production:** Phải cache singleton trên `globalThis` cho cả `dev` lẫn `prod` (`max: 3` trên prod), không chỉ cache riêng `dev`.
+    - **Race condition khi polling / tải bất đồng bộ (`useLiveStream`, `useSqlExplain`):** Luôn kèm `AbortController` + bộ đếm `generationRef` / `requestSeqRef` để hủy hoặc bỏ qua phản hồi cũ khi user bấm `Clear` / `Pause` / đổi mẫu nhanh.
+    - **Mất tab / chế độ đang xem khi F5 + lỗi React 19 `set-state-in-effect`:** Không gọi `setState` đồng bộ trong `useEffect` để đọc `localStorage`; dùng `useSyncExternalStore` (như `useLocale.ts`, `useWorkspaceNav.ts`).
+    - **Bảo mật Local Collector & Redactor:** Kiểm tra `Host` header chống DNS rebinding, mở CORS cho cả IPv6 `[::1]:3000`, lọc khóa prototype (`__proto__`, `constructor`, `prototype`), và re-scan Redactor cả khi user tắt checkbox ở Tab 1 trước khi bấm Share.
+    - **Cô lập code giả lập lỗi khi test tích hợp:** Không tiêm lỗi N+1 tạm vào hàm nghiệp vụ thật (rất dễ quên hoàn tác rồi lỡ commit). Luôn gom cụm test vào file riêng bọc `NODE_ENV !== 'production'` / `import.meta.env.DEV` để test xong xóa gọn sạch sẽ.
+11. **Sót prompt AI fix cứng 1 hệ DB sau khi mở rộng Multi-DB (lộ ra khi test thật SQL Server `.sqlplan`):**
+    - *Lỗi sót:* `prompts.ts` viết từ Bước 11 ghi cứng `"senior Web and PostgreSQL performance engineer"` và `CompactAISummary` chưa có trường `dialect`. Khi mở rộng Tab 3 sang 4 hệ DB (PostgreSQL, SQL Server, MySQL, SQLite), chạy AI trên file `.sqlplan` của SQL Server vẫn bị AI gọi nhầm là PostgreSQL!
+    - *Cách sửa:* Bổ sung trường tùy chọn `dialect?: SqlExplainDialect` vào `CompactAISummary` / `summarizeForAI` / `compactAISummarySchema` và truyền `Database dialect: Microsoft SQL Server (T-SQL) | PostgreSQL | MySQL / MariaDB | SQLite` vào prompt hệ thống để AI gọi đúng hệ DB và sinh đúng cú pháp SQL tương ứng.
+    - *Bài học:* Mỗi khi mở rộng phạm vi dữ liệu đầu vào (từ 1 DB → 4 DB), phải rà lại **cả system prompt của AI** xem có còn giả định cũ bị ghi cứng hay không.
 
 ---
 
@@ -81,10 +105,42 @@ npm.cmd install -D vitest @types/node
 ## 4. Quy trình làm việc chuẩn (áp dụng cho dự án sau)
 1. **Chốt Spec ngắn trước khi code** (đầu vào, đầu ra, ca biên).
 2. **Mỗi bước 1 nhánh Git riêng** (`feat/step-XX-...`) tách từ `develop`; `main` chỉ chứa bản ổn định để deploy Production.
-3. **3 cổng kiểm chứng bắt buộc trước khi commit:**
+3. **4 cổng kiểm chứng bắt buộc trước khi commit:**
    ```powershell
    npx.cmd tsc --noEmit
+   npm.cmd run lint
    npx.cmd vitest run
    npm.cmd run build
    ```
 4. **Chạy thực tế trên trình duyệt kiểm tra kỹ** rồi mới commit & merge.
+
+---
+
+## 5. Kinh nghiệm tối ưu hiệu năng Web / API (Rút ra từ test thực chiến bằng NetLens)
+
+1. **Chống bắn lại API thừa khi người dùng đổi tab (`@tanstack/react-query`):**
+   - *Hiện tượng thực tế:* Mặc định React Query đặt `staleTime: 0` và `refetchOnWindowFocus: true`. Chỉ cần người dùng chuyển sang tab khác rồi quay lại, trình duyệt tự bắn lại toàn bộ API (`/api/tags`, `/api/universities`, `/api/map/pins`...) dù dữ liệu hầu như chưa đổi.
+   - *Cách cấu hình tối ưu ngay khi khởi tạo dự án mới:*
+     ```ts
+     const queryClient = new QueryClient({
+       defaultOptions: {
+         queries: {
+           staleTime: 60 * 1000,       // Giữ dữ liệu "tươi" ít nhất 1 phút
+           gcTime: 5 * 60 * 1000,      // Giữ cache trong RAM 5 phút sau khi unmount
+           refetchOnWindowFocus: false, // Không tự bắn lại toàn app khi đổi tab
+           retry: 1,
+         },
+       },
+     });
+     ```
+   - *Phân tầng 3 nhóm dữ liệu khi gọi API:*
+     - **Danh mục tĩnh / ít đổi** (`tags`, `universities`, `provinces`, `categories`): đặt `staleTime: 10 * 60 * 1000` (10–30 phút) hoặc `Infinity`; phía Backend gắn thêm `Cache-Control: public, max-age=300` (hoặc `ETag`).
+     - **Thông tin phiên đăng nhập (`/api/auth/me`):** chỉ gọi qua **1 nguồn duy nhất** (`AuthContext` hoặc 1 `queryKey: ['auth', 'me']` chung với `staleTime: 5 * 60 * 1000`), **không** để từng component con tự gọi `fetch('/api/auth/me')` trong `useEffect` (dễ nổ lỗi `DUPLICATE_CALL` ×5–8 lần/giây).
+     - **Dữ liệu thời gian thực** (tin nhắn, thông báo, đơn hàng): bật riêng `refetchOnWindowFocus: true` cho đúng query đó (hoặc dùng SSE / WebSocket).
+2. **Phân biệt Cold Start với API chậm thật:**
+   - Lượt gọi đầu tiên sau khi khởi động Backend (EF Core build model, mở SQL Connection Pool, JIT compile) thường chậm hơn 5–10 lần so với các lượt sau. Khi đo hiệu năng thật, luôn chạy warm-up 1–2 lượt rồi mới đánh giá độ trễ ổn định.
+3. **Phân biệt dung lượng file Dev vs Production (Vite / Next.js):**
+   - Ở chế độ `vite dev`, các file trong `/node_modules/.vite/deps/*.js` chưa nén và chưa tách chunk nên nặng vài MB là bình thường. Khi build Production cần bật tách chunk (`manualChunks` / `React.lazy`) và nén `gzip`/`brotli` trên server/CDN.
+4. **Dùng đúng công cụ cho đúng bệnh Database:**
+   - **Lỗi N+1 (1 API bắn hàng chục câu SQL giống nhau):** bắt bằng **Local Live Stream** + `DbCommandInterceptor` / ORM logger, sửa bằng `.Include()` / `JOIN` / batch `WHERE id IN (...)`.
+   - **1 câu SQL đơn nhưng chạy chậm (Full Table Scan):** xuất **Execution Plan** (`.sqlplan` ở SQL Server, `EXPLAIN FORMAT=JSON` ở PostgreSQL/MySQL) thả vào **Tab 3 NetLens** để soi `Table Scan` / `Clustered Index Scan` / `Seq Scan` rồi đánh đúng `INDEX`.

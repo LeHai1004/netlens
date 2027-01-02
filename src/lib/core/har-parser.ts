@@ -77,10 +77,15 @@ function appendHeader(
     return;
   }
   const key = rawName.trim().toLowerCase();
-  if (!key) {
+  if (
+    !key ||
+    key === '__proto__' ||
+    key === 'constructor' ||
+    key === 'prototype'
+  ) {
     return;
   }
-  if (key in target) {
+  if (Object.prototype.hasOwnProperty.call(target, key)) {
     const separator = key === 'cookie' || key === 'set-cookie' ? '; ' : ', ';
     target[key] = `${target[key]}${separator}${rawValue}`;
   } else {

@@ -2,13 +2,17 @@ import type { Finding, FindingSeverity, PlanNode, TraceSpan } from './types';
 
 export const RULES_CONFIG = {
   nPlusOneMinCount: 5,
+  nPlusOneCriticalCount: 20,
   nPlusOneMinDurationMs: 100,
+  nPlusOneCriticalSpanDurationMs: 300,
   duplicateMinCount: 3,
   duplicateWindowMs: 2000,
   heavyPayloadBytes: 300 * 1024,
   slowServerTtfbMs: 500,
   seqScanMinTimeRatio: 0.3,
   seqScanMinRowsRemoved: 1000,
+  seqScanWarnTimeRatio: 0.5,
+  seqScanWarnMinRowsRemoved: 100,
   rowEstMismatchFactor: 10,
 } as const;
 
@@ -18,19 +22,30 @@ const SEVERITY_RANK: Record<FindingSeverity, number> = {
   info: 2,
 };
 
-function extractPathname(route: string): string {
+export function extractPathname(route: string): string {
   const withoutHash = route.split('#')[0] ?? route;
   const pathname = withoutHash.split('?')[0] ?? withoutHash;
   return pathname || '/';
 }
 
+const TRIVIAL_SQL_PATTERN =
+  /^(?:begin(?:\s+(?:deferred|immediate|exclusive))?(?:\s+transaction)?|start\s+transaction|commit(?:\s+transaction)?|rollback(?:\s+transaction)?(?:\s+to(?:\s+savepoint)?\s+[\w"`.]+)?|savepoint\s+[\w"`.]+|release(?:\s+savepoint)?\s+[\w"`.]+|set\s+(?:local\s+)?(?:transaction|names|time\s+zone|search_path)\b.*|pragma\b.*|select\s+\?(?:\s+as\s+[\w"`]+)?|deallocate\b.*)$/i;
+
+function isTrivialControlSql(normalizedSql: string): boolean {
+  return TRIVIAL_SQL_PATTERN.test(normalizedSql);
+}
+
 export function normalizeSqlTemplate(sql: string): string {
   return sql
     .trim()
+    .replace(/;+\s*$/, '')
     .replace(/'(?:''|[^'])*'/g, '?')
     .replace(/\$\d+\b/g, '?')
+    .replace(/(^|[^\w@])@[a-zA-Z_]\w*/g, '$1?')
+    .replace(/(^|[^\w:]):[a-zA-Z_]\w*/g, '$1?')
     .replace(/\b\d+(?:\.\d+)?\b/g, '?')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .replace(/\bIN\s*\(\s*\?(?:\s*,\s*\?)+\s*\)/gi, 'IN (?)');
 }
 
 function detectNPlusOne(spans: TraceSpan[]): Finding[] {
@@ -48,7 +63,7 @@ function detectNPlusOne(spans: TraceSpan[]): Finding[] {
 
     for (const sqlSpan of span.sqlSpans) {
       const normalized = normalizeSqlTemplate(sqlSpan.template);
-      if (!normalized) {
+      if (!normalized || isTrivialControlSql(normalized)) {
         continue;
       }
       const prev = grouped.get(normalized) ?? { count: 0, totalDurationMs: 0 };
@@ -62,22 +77,38 @@ function detectNPlusOne(spans: TraceSpan[]): Finding[] {
 
     let matchIndex = 0;
     for (const [template, stats] of grouped.entries()) {
-      if (
-        stats.count >= RULES_CONFIG.nPlusOneMinCount &&
-        stats.totalDurationMs >= RULES_CONFIG.nPlusOneMinDurationMs
-      ) {
+      if (stats.count >= RULES_CONFIG.nPlusOneMinCount) {
+        const isCritical =
+          stats.totalDurationMs >= RULES_CONFIG.nPlusOneMinDurationMs ||
+          stats.count >= RULES_CONFIG.nPlusOneCriticalCount ||
+          span.durationMs >= RULES_CONFIG.nPlusOneCriticalSpanDurationMs;
+        const severity: FindingSeverity = isCritical ? 'critical' : 'warning';
+        const roundedSqlMs = Math.round(stats.totalDurationMs);
+        const roundedSpanMs = Math.round(span.durationMs);
+
+        let summary: string;
+        if (roundedSqlMs > 0) {
+          summary = isCritical
+            ? `Repeated SQL query executed ${stats.count} times (${roundedSqlMs}ms SQL total, ${roundedSpanMs}ms request) in a single request.`
+            : `Potential N+1 SQL: query repeated ${stats.count} times (${roundedSqlMs}ms SQL on local DB) — will scale O(N) as data grows.`;
+        } else {
+          summary = isCritical
+            ? `Repeated SQL query executed ${stats.count} times in a single request (SQL timing 0ms/unmeasured, request took ${roundedSpanMs}ms).`
+            : `Potential N+1 SQL: query repeated ${stats.count} times in a single request (SQL timing 0ms/unmeasured on local DB) — will scale O(N) in production.`;
+        }
+
         matchIndex += 1;
         const target = `${span.method.toUpperCase()} ${extractPathname(span.route)}`;
         findings.push({
           id: `n-plus-one-${span.id}-${matchIndex}`,
           ruleId: 'N_PLUS_ONE_SQL',
-          severity: 'critical',
+          severity,
           target,
-          summary: `Repeated SQL query executed ${stats.count} times (${Math.round(stats.totalDurationMs)}ms total) in a single request.`,
+          summary,
           metrics: {
             count: stats.count,
-            totalDurationMs: Math.round(stats.totalDurationMs),
-            spanDurationMs: Math.round(span.durationMs),
+            totalDurationMs: roundedSqlMs,
+            spanDurationMs: roundedSpanMs,
           },
           sampleSql: template,
         });
@@ -206,6 +237,21 @@ function getRowMismatchRatio(estRows: number, actualRows: number): number | null
   return Math.max(actualRows / estRows, estRows / actualRows);
 }
 
+const FULL_TABLE_SCAN_TYPES = new Set([
+  'seq scan',
+  'parallel seq scan',
+  'table scan',
+  'clustered index scan',
+  'full table scan (all)',
+  'full index scan (index)',
+  'full table scan (sqlite)',
+  'automatic index scan',
+]);
+
+function isFullTableScanNode(nodeType: string): boolean {
+  return FULL_TABLE_SCAN_TYPES.has(nodeType.trim().toLowerCase());
+}
+
 function detectExplainBottlenecks(plan: PlanNode): Finding[] {
   const findings: Finding[] = [];
   const rootTimeMs = plan.actualTimeMs;
@@ -216,26 +262,59 @@ function detectExplainBottlenecks(plan: PlanNode): Finding[] {
       : node.nodeType;
     const rowsRemoved = node.rowsRemoved ?? 0;
 
-    if (
-      (node.nodeType === 'Seq Scan' || node.nodeType === 'Parallel Seq Scan') &&
-      rootTimeMs > 0 &&
-      node.actualTimeMs / rootTimeMs >= RULES_CONFIG.seqScanMinTimeRatio &&
-      rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved
-    ) {
-      const sharePct = Math.round((node.actualTimeMs / rootTimeMs) * 100);
+    const isSqlitePlan = node.dialect === 'sqlite' || plan.dialect === 'sqlite';
+
+    if (isFullTableScanNode(node.nodeType) && isSqlitePlan && rootTimeMs === 0) {
+      const isAutoIndex = node.nodeType.trim().toLowerCase() === 'automatic index scan';
+      const rel = node.relation ?? 'table';
       findings.push({
         id: `seq-scan-${node.id}`,
         ruleId: 'SEQ_SCAN_HEAVY',
-        severity: 'critical',
+        severity: 'warning',
         target,
-        summary: `Sequential scan took ${Math.round(node.actualTimeMs)}ms (${sharePct}% of total) and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`,
+        summary: isAutoIndex
+          ? `SQLite builds a transient AUTOMATIC INDEX on ${rel} at runtime — add a permanent index on the join/filter column.`
+          : `SQLite full table scan (SCAN ${rel}) without an index — add an index on filter/join columns to avoid O(N) scans as data grows.`,
         metrics: {
-          actualTimeMs: Math.round(node.actualTimeMs),
-          totalTimeMs: Math.round(rootTimeMs),
-          sharePct,
-          rowsRemoved,
+          actualTimeMs: 0,
+          totalTimeMs: 0,
+          sharePct: 0,
+          rowsRemoved: 0,
+          isSqlitePlan: 1,
         },
       });
+    } else if (isFullTableScanNode(node.nodeType) && rootTimeMs > 0) {
+      const timeRatio = node.actualTimeMs / rootTimeMs;
+      const isCriticalSeqScan =
+        timeRatio >= RULES_CONFIG.seqScanMinTimeRatio &&
+        rowsRemoved > RULES_CONFIG.seqScanMinRowsRemoved;
+      const isWarningSeqScan =
+        !isCriticalSeqScan &&
+        timeRatio >= RULES_CONFIG.seqScanWarnTimeRatio &&
+        rowsRemoved >= RULES_CONFIG.seqScanWarnMinRowsRemoved;
+
+      if (isCriticalSeqScan || isWarningSeqScan) {
+        const sharePct = Math.round(timeRatio * 100);
+        const isEstimated = Boolean(node.isEstimated || plan.isEstimated);
+        const timingPhrase = isEstimated
+          ? `estimated cost ${Math.round(node.actualTimeMs)} (${sharePct}% of total)`
+          : `${Math.round(node.actualTimeMs)}ms (${sharePct}% of total)`;
+        findings.push({
+          id: `seq-scan-${node.id}`,
+          ruleId: 'SEQ_SCAN_HEAVY',
+          severity: isCriticalSeqScan ? 'critical' : 'warning',
+          target,
+          summary: isCriticalSeqScan
+            ? `Full table scan (${node.nodeType}) took ${timingPhrase} and filtered out ${rowsRemoved.toLocaleString('en-US')} rows.`
+            : `Full table scan (${node.nodeType}) on a small table took ${timingPhrase} and filtered out ${rowsRemoved.toLocaleString('en-US')} rows — consider indexing before the table grows.`,
+          metrics: {
+            actualTimeMs: Math.round(node.actualTimeMs),
+            totalTimeMs: Math.round(rootTimeMs),
+            sharePct,
+            rowsRemoved,
+          },
+        });
+      }
     }
 
     const ratio = getRowMismatchRatio(node.estRows, node.actualRows);

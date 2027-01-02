@@ -12,10 +12,43 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ?? 'https://netlens-three.vercel.app';
+
 export const metadata: Metadata = {
-  title: 'NetLens — Local-First HAR & SQL Observability',
+  metadataBase: new URL(APP_URL),
+  title: {
+    default: 'NetLens — Local-First HAR & Multi-DB SQL Observability',
+    template: '%s · NetLens',
+  },
   description:
-    'Analyze Chrome DevTools .har files and PostgreSQL EXPLAIN ANALYZE plans locally in your browser with deterministic redaction and bottleneck detection.',
+    'Analyze Chrome DevTools .har captures and Multi-DB SQL execution plans (PostgreSQL, SQL Server, MySQL/MariaDB, SQLite) locally in your browser Web Worker with deterministic secret redaction and bottleneck detection.',
+  keywords: [
+    'NetLens',
+    'HAR analyzer',
+    'Chrome DevTools',
+    'SQL EXPLAIN',
+    'PostgreSQL',
+    'SQL Server sqlplan',
+    'MySQL EXPLAIN JSON',
+    'SQLite EXPLAIN QUERY PLAN',
+    'N+1 SQL detector',
+    'local-first observability',
+  ],
+  openGraph: {
+    type: 'website',
+    siteName: 'NetLens',
+    title: 'NetLens — Local-First HAR & Multi-DB SQL Observability',
+    description:
+      'Analyze .har traces and SQL execution plans (PostgreSQL, SQL Server, MySQL, SQLite) locally in your browser with 0-byte secret redaction and AI diagnosis.',
+    url: APP_URL,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'NetLens — Local-First HAR & Multi-DB SQL Observability',
+    description:
+      'Local-first HAR waterfall, Multi-DB SQL EXPLAIN tree, privacy redaction proof, and live dev stream collector.',
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

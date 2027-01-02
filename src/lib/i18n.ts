@@ -1,18 +1,33 @@
-import type { ParseError, RedactionRules } from './core/types';
+import type {
+  ParseError,
+  RedactionRules,
+  SqlExplainDialect,
+} from './core/types';
 
 export type Locale = 'en' | 'vi';
 
 export const LOCALE_STORAGE_KEY = 'netlens:locale';
 
 export interface Dictionary {
-  tagline: string;
+  locale: Locale;
   localBadge: string;
   privacyPill: string;
+  diagnosisLabels: {
+    why: string;
+    impact: string;
+    approach: string;
+    copy: string;
+    copied: string;
+    copyUnavailable: string;
+  };
+  modes: {
+    public: string;
+    live: string;
+  };
   tabs: {
     import: string;
     waterfall: string;
     sql: string;
-    comingSoon: string;
   };
   dropzone: {
     title: string;
@@ -96,6 +111,10 @@ export interface Dictionary {
       noTiming: string;
       findingsHeading: string;
       noFindings: string;
+      httpServerError: (status: number) => string;
+      httpClientError: (status: number) => string;
+      sqlHeading: string;
+      sqlTimes: (count: number) => string;
       headersHeading: string;
       noHeaders: string;
       showHeaders: (count: number) => string;
@@ -105,10 +124,13 @@ export interface Dictionary {
   sqlTree: {
     emptyTitle: string;
     emptySubtitle: string;
+    uploadTitle: string;
+    uploadButton: string;
+    uploadHint: string;
     pasteLabel: string;
     pastePlaceholder: string;
     analyzeButton: string;
-    loadSample: string;
+    samplePrefix: string;
     loadingSample: string;
     sampleLoadFailed: string;
     activePlan: string;
@@ -116,10 +138,16 @@ export interface Dictionary {
     clearPlan: string;
     treeTitle: string;
     treeHint: string;
+    dialects: Record<SqlExplainDialect, string>;
+    exportGuideTitle: string;
+    exportHints: Record<SqlExplainDialect, { label: string; command: string }>;
+    errors: Record<ParseError['code'], string>;
     bottleneckBadge: (pct: number) => string;
+    scanWarnBadge: string;
     mismatchBadge: string;
     indexedBadge: string;
     okBadge: string;
+    sqliteStrategyHint: string;
     rowsRemoved: (count: string) => string;
     estVsActual: (est: string, actual: string) => string;
     inspector: {
@@ -189,6 +217,7 @@ export interface Dictionary {
   snapshot: {
     loading: string;
     readOnlyBadge: string;
+    openAnalyzer: string;
     backHome: string;
     createdAt: string;
     expiresAt: string;
@@ -198,6 +227,7 @@ export interface Dictionary {
     loadErrorTitle: string;
     deleteHeading: string;
     ownerKeyFound: string;
+    guestDeleteHint: string;
     deleteButton: string;
     confirmDelete: string;
     cancel: string;
@@ -209,18 +239,92 @@ export interface Dictionary {
     deleteForbidden: string;
     deleteError: string;
   };
+  live: {
+    heading: string;
+    subtitle: string;
+    endpointLabel: string;
+    status: {
+      connected: string;
+      disconnected: string;
+      paused: string;
+      hostedDemo: string;
+    };
+    actions: {
+      pause: string;
+      resume: string;
+      clear: string;
+      simulate: string;
+      simulating: string;
+    };
+    hostedBannerTitle: string;
+    hostedBannerBody: string;
+    offlineBannerTitle: string;
+    offlineBannerBody: string;
+    copyCmd: string;
+    tableTitle: string;
+    eventsCount: (count: number, max: number) => string;
+    searchPlaceholder: string;
+    filters: {
+      all: string;
+      issues: string;
+      nPlusOne: string;
+    };
+    columns: {
+      time: string;
+      method: string;
+      route: string;
+      duration: string;
+      sql: string;
+      issue: string;
+      status: string;
+    };
+    emptyTitle: string;
+    emptyBody: string;
+    emptyPausedBody: string;
+    noMatches: string;
+    issueLabels: {
+      nPlusOne: (sqlCount: number) => string;
+      duplicate: string;
+      heavy: string;
+      slow: string;
+      serverError: string;
+      clientError: string;
+      ok: string;
+    };
+    redactedHint: (count: number) => string;
+    quickConnect: {
+      title: string;
+      subtitle: string;
+      securityNote: string;
+      fileLabel: string;
+      envLabel: string;
+      sqlLabel: string;
+      copySnippet: string;
+    };
+  };
   errors: Record<ParseError['code'], string>;
 }
 
 const en: Dictionary = {
-  tagline: 'Local-First HAR & SQL Observability',
+  locale: 'en',
   localBadge: 'Local-First',
   privacyPill: '0 bytes uploaded • Runs in Web Worker',
+  diagnosisLabels: {
+    why: 'Diagnosis',
+    impact: 'Impact',
+    approach: 'Approach',
+    copy: 'Copy diagnosis',
+    copied: 'Copied',
+    copyUnavailable: 'Copy failed',
+  },
+  modes: {
+    public: 'Public Analyzer',
+    live: 'Local Live Stream',
+  },
   tabs: {
     import: 'Import & Privacy Shield',
     waterfall: 'Trace Waterfall',
     sql: 'SQL EXPLAIN Tree',
-    comingSoon: 'Phase 2',
   },
   dropzone: {
     title: 'Drop a Chrome DevTools .har file to inspect locally',
@@ -326,6 +430,12 @@ const en: Dictionary = {
       noTiming: 'No phase-level timing recorded.',
       findingsHeading: 'Rule Engine Findings',
       noFindings: 'No bottleneck rule triggered. Request looks healthy.',
+      httpServerError: (status) =>
+        `No performance bottleneck rule triggered, but the server returned HTTP ${status} (5xx). Check backend error logs and stack trace.`,
+      httpClientError: (status) =>
+        `No performance bottleneck rule triggered, but the request returned HTTP ${status} (4xx). Check the route, input payload, or permissions.`,
+      sqlHeading: 'Normalized SQL Spans',
+      sqlTimes: (count) => `${count}×`,
       headersHeading: 'Sanitized Headers',
       noHeaders: 'No headers captured for this span.',
       showHeaders: (count) => `Show ${count} sanitized headers`,
@@ -333,34 +443,71 @@ const en: Dictionary = {
     },
   },
   sqlTree: {
-    emptyTitle: 'Paste PostgreSQL EXPLAIN ANALYZE JSON',
+    emptyTitle: 'Multi-DB SQL Execution Plan Analyzer',
     emptySubtitle:
-      'Run EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) in PostgreSQL and paste the output below, or load the sample plan.',
-    pasteLabel: 'EXPLAIN JSON input',
-    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
-    analyzeButton: 'Analyze EXPLAIN Plan',
-    loadSample: 'Load Sample: Slow SQL EXPLAIN',
-    loadingSample: 'Loading sample...',
-    sampleLoadFailed:
-      'Could not fetch sample EXPLAIN JSON from /samples/slow-query-explain.json.',
+      'Auto-detects PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, MySQL / MariaDB EXPLAIN JSON, and SQLite EXPLAIN QUERY PLAN — parsed 100% locally.',
+    uploadTitle: 'Drop a .sqlplan, .xml, .json, or .txt execution plan file here',
+    uploadButton: 'Choose plan file',
+    uploadHint: 'Supports .sqlplan (SSMS), .xml, .json, .txt (SQLite) • Up to 5 MB',
+    pasteLabel: 'Or paste raw EXPLAIN JSON, Showplan XML, or SQLite EXPLAIN QUERY PLAN',
+    pastePlaceholder:
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] or QUERY PLAN text',
+    analyzeButton: 'Analyze Execution Plan',
+    samplePrefix: 'Quick samples:',
+    loadingSample: 'Loading...',
+    sampleLoadFailed: 'Could not fetch sample SQL execution plan file.',
     activePlan: 'Active SQL plan',
-    pastedSource: 'Pasted EXPLAIN JSON',
+    pastedSource: 'Pasted Execution Plan',
     clearPlan: 'Clear plan',
     treeTitle: 'Execution Plan Tree',
     treeHint: 'Drag to pan • Scroll to zoom • Click any node to inspect',
+    dialects: {
+      postgresql: 'PostgreSQL',
+      sqlserver: 'SQL Server',
+      mysql: 'MySQL / MariaDB',
+      sqlite: 'SQLite',
+    },
+    exportGuideTitle: 'How to export an Execution Plan',
+    exportHints: {
+      postgresql: {
+        label: 'PostgreSQL',
+        command: 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;',
+      },
+      sqlserver: {
+        label: 'SQL Server (SSMS)',
+        command: 'Ctrl+M → Save Execution Plan As (.sqlplan) or SET STATISTICS XML ON;',
+      },
+      mysql: {
+        label: 'MySQL / MariaDB',
+        command: 'EXPLAIN FORMAT=JSON SELECT ...;',
+      },
+      sqlite: {
+        label: 'SQLite',
+        command: 'EXPLAIN QUERY PLAN SELECT ...; (JSON rows or CLI text)',
+      },
+    },
+    errors: {
+      EMPTY_INPUT: 'Execution plan input is empty.',
+      INVALID_JSON: 'Input is not valid JSON, SQL Server XML, or SQLite EXPLAIN QUERY PLAN text.',
+      INVALID_SCHEMA:
+        'Unsupported SQL plan format (expected PostgreSQL JSON, SQL Server .sqlplan XML, MySQL FORMAT=JSON, or SQLite EXPLAIN QUERY PLAN).',
+      TOO_LARGE: 'Execution plan exceeds the 5 MB browser limit.',
+    },
     bottleneckBadge: (pct) => `BOTTLENECK: ${pct}% time`,
+    scanWarnBadge: 'Full Table Scan',
     mismatchBadge: 'Row Est. Mismatch',
     indexedBadge: 'Indexed Access',
     okBadge: 'Execution Node',
+    sqliteStrategyHint: 'SQLite query plan (strategy only • no ms/row stats)',
     rowsRemoved: (count) => `rows removed: ${count}`,
     estVsActual: (est, actual) => `est: ${est} vs actual: ${actual}`,
     inspector: {
       title: 'SQL Inspector',
       empty: 'Click a node in the execution tree to inspect buffers, rows, and findings.',
-      actualTime: 'Actual time',
+      actualTime: 'Actual time / cost',
       timeShare: 'Share of total',
-      bufferHits: 'Buffer hits',
-      diskReads: 'Disk reads',
+      bufferHits: 'Logical reads / hits',
+      diskReads: 'Physical disk reads',
       rowEstimation: 'Row Estimation',
       estimated: 'Estimated rows',
       actual: 'Actual rows',
@@ -434,6 +581,7 @@ const en: Dictionary = {
   snapshot: {
     loading: 'Loading shared snapshot...',
     readOnlyBadge: 'Shared Snapshot • Read-only',
+    openAnalyzer: 'Analyze new file',
     backHome: 'Analyze your own trace',
     createdAt: 'Created',
     expiresAt: 'Expires',
@@ -444,17 +592,86 @@ const en: Dictionary = {
     loadErrorTitle: 'Could not load snapshot',
     deleteHeading: 'Snapshot Ownership',
     ownerKeyFound: 'Delete key found on this browser',
+    guestDeleteHint: 'Creator on another device?',
     deleteButton: 'Delete snapshot',
     confirmDelete: 'Confirm permanent delete',
     cancel: 'Cancel',
     deleting: 'Deleting...',
-    manualTokenToggle: 'Use a delete key manually',
+    manualTokenToggle: 'Enter delete key',
     manualTokenPlaceholder: 'Paste deleteToken...',
     deletedTitle: 'Snapshot permanently deleted',
     deletedBody:
       'This snapshot has been removed from PostgreSQL and its link is no longer accessible.',
     deleteForbidden: 'Invalid delete key (HTTP 403 Forbidden).',
     deleteError: 'Could not delete snapshot. Please try again.',
+  },
+  live: {
+    heading: 'Local Live Stream',
+    subtitle:
+      'Inspect real-time HTTP requests and SQL N+1 patterns from your local dev server (RAM ring buffer of 200 events).',
+    endpointLabel: 'Ingest Endpoint',
+    status: {
+      connected: 'Connected • Polling 1.5s',
+      disconnected: 'Collector offline • Checking localhost (1.5s)',
+      paused: 'Stream paused',
+      hostedDemo: 'Hosted Demo Mode • Localhost polling disabled',
+    },
+    actions: {
+      pause: 'Pause Stream',
+      resume: 'Resume Stream',
+      clear: 'Clear Feed',
+      simulate: 'Simulate Live Request',
+      simulating: 'Sending...',
+    },
+    hostedBannerTitle: 'Running on HTTPS (Demo Mode)',
+    hostedBannerBody:
+      'Browsers block HTTPS pages from polling http://127.0.0.1:3001 (Mixed Content / CORS). Click "Simulate Live Request" to test the deterministic engine here, or run NetLens locally for real-time capture:',
+    offlineBannerTitle: 'Local Collector is not running yet',
+    offlineBannerBody:
+      'Start the standalone collector in a terminal to stream live traffic from your dev backend, or click "Simulate Live Request" to preview locally right away:',
+    copyCmd: 'Copy',
+    tableTitle: 'Live Request Stream',
+    eventsCount: (count, max) => `${count} / ${max} events`,
+    searchPlaceholder: 'Search method or route...',
+    filters: {
+      all: 'All',
+      issues: 'Issues',
+      nPlusOne: 'N+1 SQL',
+    },
+    columns: {
+      time: 'Time',
+      method: 'Method',
+      route: 'Route',
+      duration: 'Duration',
+      sql: 'SQL',
+      issue: 'Issue',
+      status: 'Status',
+    },
+    emptyTitle: 'No live events captured yet',
+    emptyBody:
+      'Click "Simulate Live Request" or send a POST request to http://127.0.0.1:3001/api/ingest.',
+    emptyPausedBody: 'Resume the stream to continue receiving live events.',
+    noMatches: 'No live events match the current filter or search.',
+    issueLabels: {
+      nPlusOne: (sqlCount) => `N+1 (${sqlCount} SQL)`,
+      duplicate: 'Duplicate',
+      heavy: 'Heavy Payload',
+      slow: 'Slow TTFB',
+      serverError: '5xx Error',
+      clientError: '4xx Error',
+      ok: 'Healthy',
+    },
+    redactedHint: (count) => `${count} secret${count === 1 ? '' : 's'} redacted`,
+    quickConnect: {
+      title: 'Quick Connect Middleware (6 Stacks)',
+      subtitle: 'Copy dev-only middleware to stream live API & SQL logs into Collector',
+      securityNote:
+        'Dev-only guard • Never sends Authorization or Cookie headers • Non-blocking <= 500ms timeout',
+      fileLabel: 'Target file',
+      envLabel: 'Enable flag',
+      sqlLabel: 'SQL support',
+      copySnippet: 'Copy snippet',
+    },
   },
   errors: {
     EMPTY_INPUT: 'The file is empty or contains no network entries.',
@@ -465,14 +682,25 @@ const en: Dictionary = {
 };
 
 const vi: Dictionary = {
-  tagline: 'Phân tích HAR & SQL ưu tiên cục bộ',
+  locale: 'vi',
   localBadge: 'Local-First',
   privacyPill: '0 byte gửi lên mạng • Chạy trong Web Worker',
+  diagnosisLabels: {
+    why: 'Giải thích',
+    impact: 'Tác động',
+    approach: 'Hướng tiếp cận',
+    copy: 'Copy chẩn đoán',
+    copied: 'Đã copy',
+    copyUnavailable: 'Lỗi copy',
+  },
+  modes: {
+    public: 'Phân tích File',
+    live: 'Live Stream Cục bộ',
+  },
   tabs: {
     import: 'Nạp file & Lá chắn bảo mật',
     waterfall: 'Biểu đồ Waterfall',
     sql: 'Cây SQL EXPLAIN',
-    comingSoon: 'Phase 2',
   },
   dropzone: {
     title: 'Kéo thả file .har từ Chrome DevTools để phân tích cục bộ',
@@ -577,6 +805,12 @@ const vi: Dictionary = {
       noTiming: 'Không có số liệu timing chi tiết.',
       findingsHeading: 'Phát hiện từ Rule Engine',
       noFindings: 'Không kích hoạt luật lỗi nào. Request hoạt động ổn.',
+      httpServerError: (status) =>
+        `Không có luật nghẽn hiệu năng nào bị kích hoạt, nhưng server trả lỗi HTTP ${status} (5xx). Kiểm tra log và stack trace phía backend.`,
+      httpClientError: (status) =>
+        `Không có luật nghẽn hiệu năng nào bị kích hoạt, nhưng request trả lỗi HTTP ${status} (4xx). Kiểm tra lại route, tham số hoặc quyền truy cập.`,
+      sqlHeading: 'Truy vấn SQL đã chuẩn hóa',
+      sqlTimes: (count) => `${count} lần`,
       headersHeading: 'Headers đã che bí mật',
       noHeaders: 'Không có header nào cho request này.',
       showHeaders: (count) => `Xem ${count} header đã che`,
@@ -584,34 +818,71 @@ const vi: Dictionary = {
     },
   },
   sqlTree: {
-    emptyTitle: 'Dán JSON EXPLAIN ANALYZE của PostgreSQL',
+    emptyTitle: 'Phân tích Cây thực thi SQL Đa Hệ CSDL (Multi-DB)',
     emptySubtitle:
-      'Chạy lệnh EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) trong PostgreSQL rồi dán vào ô dưới, hoặc nạp mẫu để xem cây thực thi.',
-    pasteLabel: 'Dữ liệu EXPLAIN JSON',
-    pastePlaceholder: '[{"Plan": {"Node Type": "Hash Join", ...}}]',
-    analyzeButton: 'Phân tích EXPLAIN Plan',
-    loadSample: 'Nạp mẫu: Slow SQL EXPLAIN',
-    loadingSample: 'Đang nạp mẫu...',
-    sampleLoadFailed:
-      'Không tải được file mẫu từ /samples/slow-query-explain.json.',
+      'Tự động nhận diện PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, MySQL / MariaDB EXPLAIN JSON và SQLite EXPLAIN QUERY PLAN — chạy 100% cục bộ.',
+    uploadTitle: 'Kéo thả file .sqlplan, .xml, .json hoặc .txt kế hoạch thực thi vào đây',
+    uploadButton: 'Chọn file plan',
+    uploadHint: 'Hỗ trợ .sqlplan (SSMS), .xml, .json, .txt (SQLite) • Tối đa 5 MB',
+    pasteLabel: 'Hoặc dán trực tiếp EXPLAIN JSON, Showplan XML hoặc SQLite EXPLAIN QUERY PLAN',
+    pastePlaceholder:
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] hoặc text QUERY PLAN',
+    analyzeButton: 'Phân tích Kế hoạch SQL',
+    samplePrefix: 'Nạp mẫu nhanh:',
+    loadingSample: 'Đang nạp...',
+    sampleLoadFailed: 'Không tải được file mẫu kế hoạch SQL.',
     activePlan: 'Kế hoạch SQL đang mở',
-    pastedSource: 'EXPLAIN JSON vừa dán',
+    pastedSource: 'Kế hoạch SQL vừa dán',
     clearPlan: 'Xóa kế hoạch',
     treeTitle: 'Cây kế hoạch thực thi SQL',
     treeHint: 'Kéo để di chuyển • Cuộn để phóng to/thu nhỏ • Bấm vào node để xem chi tiết',
+    dialects: {
+      postgresql: 'PostgreSQL',
+      sqlserver: 'SQL Server',
+      mysql: 'MySQL / MariaDB',
+      sqlite: 'SQLite',
+    },
+    exportGuideTitle: 'Cách xuất Execution Plan từ công cụ Database',
+    exportHints: {
+      postgresql: {
+        label: 'PostgreSQL',
+        command: 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;',
+      },
+      sqlserver: {
+        label: 'SQL Server (SSMS)',
+        command: 'Ctrl+M → Save Execution Plan As (.sqlplan) hoặc SET STATISTICS XML ON;',
+      },
+      mysql: {
+        label: 'MySQL / MariaDB',
+        command: 'EXPLAIN FORMAT=JSON SELECT ...;',
+      },
+      sqlite: {
+        label: 'SQLite',
+        command: 'EXPLAIN QUERY PLAN SELECT ...; (JSON rows hoặc text CLI)',
+      },
+    },
+    errors: {
+      EMPTY_INPUT: 'Dữ liệu kế hoạch SQL đang trống.',
+      INVALID_JSON: 'Dữ liệu không đúng định dạng JSON, XML hoặc text SQLite EXPLAIN QUERY PLAN.',
+      INVALID_SCHEMA:
+        'Cấu trúc kế hoạch SQL không hợp lệ (cần PostgreSQL JSON, SQL Server .sqlplan XML, MySQL FORMAT=JSON hoặc SQLite EXPLAIN QUERY PLAN).',
+      TOO_LARGE: 'File kế hoạch SQL vượt quá giới hạn 5 MB trên trình duyệt.',
+    },
     bottleneckBadge: (pct) => `NGHẼN: ${pct}% thời gian`,
+    scanWarnBadge: 'Quét toàn bảng',
     mismatchBadge: 'Lệch ước lượng dòng',
     indexedBadge: 'Quét qua Index',
     okBadge: 'Node thực thi',
+    sqliteStrategyHint: 'Kế hoạch SQLite (chỉ chiến lược quét • không có ms/dòng)',
     rowsRemoved: (count) => `đã lọc bỏ: ${count} dòng`,
     estVsActual: (est, actual) => `ước tính: ${est} vs thực tế: ${actual}`,
     inspector: {
       title: 'Chi tiết SQL Node',
       empty: 'Bấm vào một node trên cây để xem buffer, số dòng ước lượng và cảnh báo.',
-      actualTime: 'Thời gian thực',
+      actualTime: 'Thời gian / chi phí',
       timeShare: 'Tỷ trọng tổng',
-      bufferHits: 'Buffer hits (RAM)',
-      diskReads: 'Disk reads (Ổ đĩa)',
+      bufferHits: 'Đọc RAM (Logical/Hit)',
+      diskReads: 'Đọc đĩa (Physical)',
       rowEstimation: 'Ước lượng số dòng',
       estimated: 'Ước tính (Est.)',
       actual: 'Thực tế (Actual)',
@@ -685,6 +956,7 @@ const vi: Dictionary = {
   snapshot: {
     loading: 'Đang tải bản chụp được chia sẻ...',
     readOnlyBadge: 'Bản chụp chia sẻ • Chỉ đọc',
+    openAnalyzer: 'Phân tích file mới',
     backHome: 'Phân tích file của bạn',
     createdAt: 'Tạo lúc',
     expiresAt: 'Hết hạn',
@@ -695,17 +967,86 @@ const vi: Dictionary = {
     loadErrorTitle: 'Không tải được bản chụp',
     deleteHeading: 'Quyền quản lý bản chụp',
     ownerKeyFound: 'Máy này đang giữ chìa khóa xóa',
+    guestDeleteHint: 'Bạn là người tạo trên máy khác?',
     deleteButton: 'Xóa bản chụp',
     confirmDelete: 'Xác nhận xóa vĩnh viễn',
     cancel: 'Hủy',
     deleting: 'Đang xóa...',
-    manualTokenToggle: 'Nhập mã xóa thủ công',
+    manualTokenToggle: 'Nhập mã xóa',
     manualTokenPlaceholder: 'Dán deleteToken vào đây...',
     deletedTitle: 'Đã xóa vĩnh viễn bản chụp',
     deletedBody:
       'Bản chụp đã bị xóa khỏi PostgreSQL và đường dẫn này không còn truy cập được nữa.',
     deleteForbidden: 'Sai mã xóa (HTTP 403 Forbidden).',
     deleteError: 'Không thể xóa bản chụp. Vui lòng thử lại.',
+  },
+  live: {
+    heading: 'Local Live Stream',
+    subtitle:
+      'Theo dõi trực tiếp request HTTP và lỗi SQL N+1 từ server dev trên máy cá nhân (bộ đệm RAM 200 sự kiện).',
+    endpointLabel: 'Cổng nhận Log',
+    status: {
+      connected: 'Đã kết nối • Polling 1.5s',
+      disconnected: 'Chưa bật Collector • Đang kiểm tra localhost (1.5s)',
+      paused: 'Đã tạm dừng',
+      hostedDemo: 'Chế độ Demo (HTTPS) • Tắt gọi localhost',
+    },
+    actions: {
+      pause: 'Tạm dừng',
+      resume: 'Tiếp tục',
+      clear: 'Xóa luồng',
+      simulate: 'Giả lập Request',
+      simulating: 'Đang gửi...',
+    },
+    hostedBannerTitle: 'Đang chạy trên bản HTTPS (Chế độ Demo)',
+    hostedBannerBody:
+      'Trình duyệt chặn trang HTTPS gọi về http://127.0.0.1:3001 (Mixed Content / CORS). Bấm "Giả lập Request" để thử ngay Rule Engine tại đây, hoặc chạy NetLens ở máy local để bắt log thật:',
+    offlineBannerTitle: 'Local Collector chưa được khởi chạy',
+    offlineBannerBody:
+      'Bật máy chủ Collector trong terminal để nhận request thật từ backend dev, hoặc bấm "Giả lập Request" để xem thử luồng phân tích ngay:',
+    copyCmd: 'Sao chép',
+    tableTitle: 'Luồng Request trực tiếp',
+    eventsCount: (count, max) => `${count} / ${max} sự kiện`,
+    searchPlaceholder: 'Tìm method hoặc route...',
+    filters: {
+      all: 'Tất cả',
+      issues: 'Có lỗi',
+      nPlusOne: 'N+1 SQL',
+    },
+    columns: {
+      time: 'Thời gian',
+      method: 'Method',
+      route: 'Route',
+      duration: 'Độ trễ',
+      sql: 'SQL',
+      issue: 'Cảnh báo',
+      status: 'HTTP',
+    },
+    emptyTitle: 'Chưa có sự kiện live nào',
+    emptyBody:
+      'Bấm "Giả lập Request" hoặc gửi POST tới http://127.0.0.1:3001/api/ingest.',
+    emptyPausedBody: 'Bấm Tiếp tục để nhận lại sự kiện mới.',
+    noMatches: 'Không có sự kiện nào khớp bộ lọc hoặc từ khóa.',
+    issueLabels: {
+      nPlusOne: (sqlCount) => `N+1 (${sqlCount} SQL)`,
+      duplicate: 'Gọi trùng',
+      heavy: 'Payload nặng',
+      slow: 'TTFB chậm',
+      serverError: 'Lỗi 5xx',
+      clientError: 'Lỗi 4xx',
+      ok: 'Ổn',
+    },
+    redactedHint: (count) => `Đã che ${count} bí mật`,
+    quickConnect: {
+      title: 'Kết nối nhanh Middleware (6 nền tảng)',
+      subtitle: 'Copy middleware chạy ở môi trường dev để đẩy API & câu SQL thật vào Collector',
+      securityNote:
+        'Chỉ chạy ở DEV • Tuyệt đối không gửi Authorization/Cookie • Gửi nền timeout <= 500ms',
+      fileLabel: 'File gắn code',
+      envLabel: 'Biến bật',
+      sqlLabel: 'Hỗ trợ SQL',
+      copySnippet: 'Sao chép code',
+    },
   },
   errors: {
     EMPTY_INPUT: 'File trống hoặc không có request nào trong log.entries.',

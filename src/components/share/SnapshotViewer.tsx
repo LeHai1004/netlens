@@ -7,39 +7,36 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  ExternalLink,
   Globe2,
   ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
 import { AiDiagnosisCard } from '@/components/ai/AiDiagnosisCard';
 import { SqlTreeView } from '@/components/sql-tree/SqlTreeView';
 import { Badge } from '@/components/ui/Badge';
+import { NetLensLogo } from '@/components/ui/NetLensLogo';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { WaterfallView } from '@/components/waterfall/WaterfallView';
 import { useLocale } from '@/hooks/useLocale';
 import { runRules } from '@/lib/core/rules';
-import type { PlanNode, TraceSpan } from '@/lib/core/types';
 import { DICTIONARIES, type Locale } from '@/lib/i18n';
 import {
   getDeleteToken,
   subscribeDeleteTokens,
 } from '@/lib/snapshot-storage';
-import type { AIDiagnosis } from '@/lib/validation';
+import type {
+  AIDiagnosis,
+  SnapshotPayload,
+  SnapshotSummaryStats,
+} from '@/lib/validation';
 import { SnapshotDeleteCard } from './SnapshotDeleteCard';
 
 interface FetchedSnapshot {
   id: string;
   kind: 'har' | 'explain';
   title: string;
-  summaryStats: {
-    totalDurationMs: number;
-    requestCount: number;
-    flaggedCount: number;
-    redactedCount: number;
-  };
-  payload:
-    | { kind: 'har'; spans: TraceSpan[] }
-    | { kind: 'explain'; plan: PlanNode };
+  summaryStats: SnapshotSummaryStats;
+  payload: SnapshotPayload;
   aiResult: AIDiagnosis | null;
   createdAt: string;
   expiresAt: string;
@@ -148,9 +145,7 @@ function SnapshotViewerContent({ snapshotId }: { snapshotId: string }) {
               href="/"
               className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
             >
-              <span className="grid size-8 place-items-center rounded-lg border border-blue-400/30 bg-[#132448] text-blue-300 shadow-[0_0_18px_#3b82f626]">
-                <ShieldCheck className="size-4" />
-              </span>
+              <NetLensLogo className="size-8 shrink-0 drop-shadow-[0_0_12px_rgba(59,130,246,0.28)]" />
               <span className="text-lg font-bold tracking-tight text-zinc-100">
                 NetLens
               </span>
@@ -160,11 +155,13 @@ function SnapshotViewerContent({ snapshotId }: { snapshotId: string }) {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/"
+              href="/app"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
             >
-              <ArrowLeft className="size-3.5" />
-              {dict.snapshot.backHome}
+              <span>{dict.snapshot.openAnalyzer}</span>
+              <ExternalLink className="size-3.5" />
             </Link>
 
             <button

@@ -42,13 +42,24 @@ describe('validation schemas & prompts', () => {
     expect(invalid.success).toBe(false);
   });
 
-  it('builds localized prompts for en and vi', () => {
+  it('builds localized prompts for en and vi and propagates Multi-DB SQL dialect', () => {
     const enPrompt = buildDiagnosisPrompts(sampleSummary, 'en');
     const viPrompt = buildDiagnosisPrompts(sampleSummary, 'vi');
 
     expect(enPrompt.systemPrompt).toContain('English');
     expect(viPrompt.systemPrompt).toContain('Vietnamese');
     expect(viPrompt.userPrompt).toContain('SEQ_SCAN_HEAVY');
+
+    const sqlServerPrompt = buildDiagnosisPrompts(
+      { ...sampleSummary, dialect: 'sqlserver' },
+      'vi'
+    );
+    expect(sqlServerPrompt.systemPrompt).toContain(
+      'Microsoft SQL Server (T-SQL)'
+    );
+    expect(sqlServerPrompt.userPrompt).toContain(
+      'Database dialect: Microsoft SQL Server (T-SQL)'
+    );
   });
 
   it('strips markdown json fences cleanly', () => {
@@ -135,6 +146,9 @@ describe('analyzeWithAI', () => {
       fetchImpl: fetchMock,
     });
     expect(groqRes.ok).toBe(true);
+    if (groqRes.ok) {
+      expect(groqRes.data.rootCause).toBe(fakePayload.rootCause);
+    }
 
     const orRes = await analyzeWithAI(sampleSummary, {
       locale: 'vi',
@@ -142,6 +156,21 @@ describe('analyzeWithAI', () => {
       fetchImpl: fetchMock,
     });
     expect(orRes.ok).toBe(true);
+    if (orRes.ok) {
+      expect(orRes.data.suggestedFix).toBe(fakePayload.suggestedFix);
+    }
+
+    const calls = (fetchMock as unknown as ReturnType<typeof vi.fn>).mock
+      .calls as Array<[string, RequestInit]>;
+    expect(calls[0][0]).toContain('api.groq.com');
+    expect(calls[0][1].headers).toMatchObject({
+      Authorization: 'Bearer gsk-test',
+    });
+    expect(calls[1][0]).toContain('openrouter.ai');
+    expect(calls[1][1].headers).toMatchObject({
+      Authorization: 'Bearer or-test',
+      'X-Title': 'NetLens',
+    });
   });
 
   it('returns HTTP_ERROR on non-2xx upstream status', async () => {

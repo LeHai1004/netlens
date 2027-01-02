@@ -24,12 +24,23 @@ const SENSITIVE_QUERY_KEYWORDS = [
   'code',
 ] as const;
 
+const SENSITIVE_API_KEY_HEADER_RE =
+  /^(?:x-)?(?:api[-_]?key|auth[-_]?token|access[-_]?token|refresh[-_]?token|csrf[-_]?token|xsrf[-_]?token|session[-_]?(?:id|token)|.*[-_]secret(?:[-_]key)?|amz-security-token)$/i;
+
+const URL_PARAM_CANDIDATE_RE = /[?#][^\s=&#?]+=/;
+// Covers 64 PlanNode levels where each level nests both object + children[] array (+2/level -> 128+)
+const MAX_REDACT_DEPTH = 160;
+
 const JWT_REGEX = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const API_KEY_REGEX =
   /\b(?:sk_live_|sk_test_|AIza|ghp_|gho_|xoxb-)[A-Za-z0-9_-]+/g;
 const EMAIL_REGEX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const PHONE_REGEX =
   /(?<![A-Za-z0-9])(?:\+84[\s.-]?|0)[35789](?:[\s.-]?\d){8}\b/g;
+
+export function isSensitiveApiKeyHeader(normalizedName: string): boolean {
+  return SENSITIVE_API_KEY_HEADER_RE.test(normalizedName);
+}
 
 interface TextRedactionOutput {
   value: string;
@@ -123,21 +134,65 @@ function redactHeaderValue(
     return { value: '<REDACTED_COOKIE>', matchedRule: 'cookies' };
   }
 
-  if (
-    rules.apiKeys &&
-    (normalizedName === 'x-api-key' || normalizedName === 'x-auth-token')
-  ) {
+  if (rules.apiKeys && isSensitiveApiKeyHeader(normalizedName)) {
     if (value === '<REDACTED_API_KEY>') {
       return { value, matchedRule: null };
     }
     return { value: '<REDACTED_API_KEY>', matchedRule: 'apiKeys' };
   }
 
-  if (value.includes('?') && value.includes('=')) {
+  if (URL_PARAM_CANDIDATE_RE.test(value)) {
     return redactRoute(value, rules);
   }
 
   return redactTextContent(value, rules);
+}
+
+function redactKeyValuePairs(
+  rawSegment: string,
+  rules: RedactionRules
+): TextRedactionOutput {
+  let matchedRule: keyof RedactionRules | null = null;
+
+  const parts = rawSegment.split('&').map((part) => {
+    if (!part) {
+      return part;
+    }
+    const eqIndex = part.indexOf('=');
+    if (eqIndex < 0) {
+      const res = redactTextContent(part, rules);
+      if (res.matchedRule) {
+        matchedRule = matchedRule ?? res.matchedRule;
+      }
+      return res.value;
+    }
+
+    const rawKey = part.slice(0, eqIndex);
+    const rawVal = part.slice(eqIndex + 1);
+
+    if (
+      rules.queryParams &&
+      rawVal.length > 0 &&
+      !/\s/.test(rawKey) &&
+      isSensitiveQueryKey(rawKey)
+    ) {
+      if (rawVal !== '<REDACTED_QUERY>') {
+        matchedRule = matchedRule ?? 'queryParams';
+      }
+      return `${rawKey}=<REDACTED_QUERY>`;
+    }
+
+    const valResult = redactTextContent(rawVal, rules);
+    if (valResult.matchedRule) {
+      matchedRule = matchedRule ?? valResult.matchedRule;
+    }
+    return `${rawKey}=${valResult.value}`;
+  });
+
+  return {
+    value: parts.join('&'),
+    matchedRule,
+  };
 }
 
 function redactRoute(
@@ -166,52 +221,29 @@ function redactRoute(
 
   let sanitizedQuery: string | null = null;
   if (rawQuery !== null) {
-    const parts = rawQuery.split('&').map((part) => {
-      if (!part) {
-        return part;
-      }
-      const eqIndex = part.indexOf('=');
-      if (eqIndex < 0) {
-        const res = redactTextContent(part, rules);
-        if (res.matchedRule) {
-          matchedRule = matchedRule ?? res.matchedRule;
-        }
-        return res.value;
-      }
-
-      const rawKey = part.slice(0, eqIndex);
-      const rawVal = part.slice(eqIndex + 1);
-
-      if (
-        rules.queryParams &&
-        rawVal.length > 0 &&
-        isSensitiveQueryKey(rawKey)
-      ) {
-        if (rawVal !== '<REDACTED_QUERY>') {
-          matchedRule = matchedRule ?? 'queryParams';
-        }
-        return `${rawKey}=<REDACTED_QUERY>`;
-      }
-
-      const valResult = redactTextContent(rawVal, rules);
-      if (valResult.matchedRule) {
-        matchedRule = matchedRule ?? valResult.matchedRule;
-      }
-      return `${rawKey}=${valResult.value}`;
-    });
-
-    sanitizedQuery = parts.join('&');
+    const queryResult = redactKeyValuePairs(rawQuery, rules);
+    if (queryResult.matchedRule) {
+      matchedRule = matchedRule ?? queryResult.matchedRule;
+    }
+    sanitizedQuery = queryResult.value;
   }
 
-  const hashResult = redactTextContent(rawHash, rules);
-  if (hashResult.matchedRule) {
-    matchedRule = matchedRule ?? hashResult.matchedRule;
+  let sanitizedHash = '';
+  if (rawHash) {
+    const hashBody = rawHash.slice(1);
+    const hashResult = hashBody.includes('=')
+      ? redactKeyValuePairs(hashBody, rules)
+      : redactTextContent(hashBody, rules);
+    if (hashResult.matchedRule) {
+      matchedRule = matchedRule ?? hashResult.matchedRule;
+    }
+    sanitizedHash = `#${hashResult.value}`;
   }
 
   const rebuilt =
     sanitizedQuery !== null
-      ? `${pathResult.value}?${sanitizedQuery}${hashResult.value}`
-      : `${pathResult.value}${hashResult.value}`;
+      ? `${pathResult.value}?${sanitizedQuery}${sanitizedHash}`
+      : `${pathResult.value}${sanitizedHash}`;
 
   return {
     value: rebuilt,
@@ -312,7 +344,7 @@ export function redactUnknown(
   let redactedCount = 0;
   const seen = new WeakMap<object, unknown>();
 
-  function walk(node: unknown, parentKey?: string): unknown {
+  function walk(node: unknown, parentKey?: string, depth: number = 0): unknown {
     if (typeof node === 'string') {
       if (parentKey) {
         const headerAttempt = redactHeaderValue(parentKey, node, rules);
@@ -322,10 +354,9 @@ export function redactUnknown(
         }
       }
 
-      const routeOrText =
-        node.includes('?') && node.includes('=')
-          ? redactRoute(node, rules)
-          : redactTextContent(node, rules);
+      const routeOrText = URL_PARAM_CANDIDATE_RE.test(node)
+        ? redactRoute(node, rules)
+        : redactTextContent(node, rules);
 
       if (routeOrText.matchedRule && routeOrText.value !== node) {
         redactedCount += 1;
@@ -338,6 +369,10 @@ export function redactUnknown(
       return node;
     }
 
+    if (depth >= MAX_REDACT_DEPTH) {
+      return node;
+    }
+
     if (seen.has(node)) {
       return seen.get(node);
     }
@@ -346,7 +381,7 @@ export function redactUnknown(
       const clonedArray: unknown[] = [];
       seen.set(node, clonedArray);
       for (const item of node) {
-        clonedArray.push(walk(item));
+        clonedArray.push(walk(item, undefined, depth + 1));
       }
       return clonedArray;
     }
@@ -354,7 +389,14 @@ export function redactUnknown(
     const clonedObj: Record<string, unknown> = {};
     seen.set(node, clonedObj);
     for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
-      clonedObj[key] = walk(child, key);
+      if (
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
+        continue;
+      }
+      clonedObj[key] = walk(child, key, depth + 1);
     }
     return clonedObj;
   }
