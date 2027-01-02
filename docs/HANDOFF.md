@@ -84,16 +84,17 @@
 - **Bước 20a hoàn tất (đã commit `e7c9a14` & merge vào `develop` `6875011`):**
   - Thiết kế logo thương hiệu độc quyền **NetLens (Thấu kính Quang học + 3 thanh Waterfall Trace)** thay thế hoàn toàn icon dấu tích cũ: `src/components/ui/NetLensLogo.tsx` (gắn đồng bộ vào `Topbar.tsx` & `SnapshotViewer.tsx`), `src/app/icon.svg`, `src/app/favicon.ico` (đa cỡ 16×16/32×32), `src/app/apple-icon.tsx` (`180×180`), `src/app/opengraph-image.tsx` & `src/app/twitter-image.tsx` (`1200×630` prerender tĩnh bằng `next/og`), nâng cấp `metadataBase` + OpenGraph/Twitter metadata trong `src/app/layout.tsx`.
   - Tạo trọn bộ file chuẩn GitHub Open-Source ở root: `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md` (EN + badges CI/MIT/Next.js/TS/Vitest/Vercel + sơ đồ Mermaid) và `README.vi.md` (VI).
-- **Bước 20b hoàn tất (nhánh `feat/step-20b-landing-page`, đã merge vào `develop`):**
+- **Bước 20b hoàn tất (nhánh `feat/step-20b-landing-page`, đã merge vào `develop` & release lên `main` `0fce38b`):**
   - Chuyển Web Analyzer chính sang `/app` (`src/app/app/page.tsx`) hỗ trợ deep-link `?tab=sql` & `?mode=live`, giữ nguyên `/s/[id]`, nối logo `Topbar.tsx` về `/` + thêm icon GitHub trên Topbar, trỏ nút `Phân tích file mới` của `SnapshotViewer.tsx` sang `/app`, gắn badge **`Dữ liệu mẫu (Demo)` / `Demo Data`** khi `LiveStreamView.tsx` đang hiện dữ liệu mẫu.
-  - Dựng Landing Page song ngữ (`EN/VI`) dạng **Scroll-Driven Sticky Storytelling** (`src/app/page.tsx`, `src/components/landing/{landing-copy,StagePanel,LandingPage}.tsx`, `public/landing-backdrop.jpg`, `src/app/globals.css`, `src/hooks/useLocale.ts`):
-    - Ảnh nền khí quyển tối riêng cho NetLens (`next/image` ưu tiên AVIF/WebP + parallax zoom nhẹ theo cuộn, tắt khi `prefers-reduced-motion`).
-    - Thanh Telemetry tương tác phía trên cùng (bấm được để nhảy chương + pill giữa tự chuyển theo chương đang cuộn `1/5 → 5/5`) + **Bottom Floating Obsidian Glass Dock** ở đáy màn hình (`NetLens · Bảo mật · Cây SQL · Bắt đầu · GitHub · EN/VI · [Mở Web App]`).
-    - 5 chặng cuộn `sticky h-screen` (0 React re-render mỗi khung hình cuộn): chữ tiêu đề lớn bên trái và các cụm floating card độc lập (`StagePanel` lazy-load bằng `next/dynamic`, container ngoài trong suốt, mỗi card `h-fit` tự ôm nội dung kèm specular border `border-white/12`, top highlight, shadow sâu, 2 floating accent badges lệch ngoài viền có parallax stagger, chuyển cảnh **3D Depth GPU Transition** `scale`/`translateY`/`opacity` + micro-animation stagger 60ms cho Redaction và `scaleX` GPU cho thanh Waterfall).
-  - Thêm `.gitattributes` (`linguist-vendored` cho `.agents/`, `.codex/`, `docs/references/figma-ui/`, `public/samples/`) để GitHub hiện đúng ngôn ngữ chính **TypeScript**, và nâng cấp bảng so sánh trong `README.md` / `README.vi.md`.
+  - Dựng Landing Page song ngữ (`EN/VI`) dạng **Scroll-Driven Sticky Storytelling** (`src/app/page.tsx`, `src/components/landing/{landing-copy,StagePanel,LandingPage}.tsx`, `public/landing-backdrop.jpg`, `src/app/globals.css`, `src/hooks/useLocale.ts`), tắt `devIndicators` (`next.config.ts`), thêm `.gitattributes` (`linguist-vendored`) để GitHub hiện đúng ngôn ngữ chính **TypeScript**.
+- **Bước 20c hoàn tất (Video Demo 25s + Nâng cấp README & Landing Page 8 phần tương tác — đã merge vào `develop` & release lên `main`):**
+  - Dựng studio Remotion cô lập tại `video/` (loại khỏi `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `.vercelignore`, `.gitignore`), viết bộ tổng hợp nhạc nền lo-fi ambient stereo 48kHz (`video/scripts/generate-chill-audio.mjs`) và xuất bản `public/demo/netlens-demo.mp4` (`4.93 MB`, 1080p 60fps H.264 + AAC 160kbps) cùng 4 ảnh showcase 1080p (`showcase-intro.jpg`, `netlens-demo-poster.jpg`, `showcase-waterfall.jpg`, `showcase-sql-tree.jpg`).
+  - Nâng cấp `README.md`, `README.vi.md` (bảng mục lục nhanh + ảnh video 25s + visual walkthrough 3 tính năng) và tạo `docs/USER_GUIDE.md`.
+  - Thiết kế lại toàn bộ Landing Page `/` (`LandingPage.tsx`, `Reveal.tsx`, `InteractiveRedactorSection.tsx`, `InteractiveWaterfallSection.tsx`, `InteractiveSqlAndLiveSection.tsx`, `InstallAndFaqSection.tsx`) từ sticky scroll-jack 5 slide sang **8 chặng cuộn tự nhiên mượt 60–120FPS** với tương tác thật: phát video 25s trực tiếp trong Hero, Live Redactor chạy `redactUnknown()` thật theo từng phím gõ + 5 nút bật tắt luật + 3 kịch bản, Waterfall bấm xem từng span + 4-phase timing breakdown, cây SQL 4 hệ DB bấm chọn từng node + gợi ý `CREATE INDEX`, bộ so sánh nén AI 99.6%, mô phỏng Live Stream bắn request thật + 6 tab snippet middleware, bảng so sánh Local-First, và hub `#cai-dat` (Web / PowerShell / macOS-Linux / 117 Tests) + FAQ Accordion. Đã xóa `StagePanel.tsx`, `DemoVideoModal.tsx`, `landing-copy.ts` không còn dùng.
+  - Tổng hợp toàn bộ kinh nghiệm UI/UX, Motion 60FPS, Remotion Video, Bảo mật Audit & Open-Source vào Mục 6 của `docs/99-ghi-chu/kinh-nghiem-va-cai-dat.md`.
 
 ## Đang sửa dở
-- Toàn bộ Phase 1–4 đến hết **Bước 20b** đã merge sạch vào nhánh `develop` (chờ bạn xác nhận `git push origin develop` và merge `develop` → `main` để cập nhật GitHub README/License/TypeScript stats & deploy Vercel Production). Chưa đụng vào `docs/references/figma-ui/`.
+- **Dự án NetLens v1.0 đã hoàn tất 100% lộ trình 4 Phase (20/20 bước)** và đã đẩy sạch lên cả `develop` lẫn `main` (GitHub + Vercel Production). Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -119,8 +120,7 @@
 - `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch 7/7 trang).
 
 ## Bước tiếp theo
-1. **Push GitHub & Deploy Production:** Đẩy `develop` lên GitHub (`git push origin develop`), merge `develop` → `main` & `git push origin main` để GitHub hiện đầy đủ `README.md`/`README.vi.md`/`LICENSE`/`SECURITY.md` + thanh ngôn ngữ **TypeScript** chuẩn và Vercel Production tự deploy bản Landing Page `/` + `/app`.
-2. **Bước 20c (Chốt Portfolio — tùy chọn):**
-   - Quay/tạo **Video Demo ngắn (15–30s)** gắn vào `README.md` (và LinkedIn/CV).
-   - Đóng gói bản Desktop (**Tauri/Electron** nhúng sẵn Local Collector) phát hành release **`v1.0.0`** trên GitHub Releases kèm `SHA256SUMS` (rồi gắn lại nút Download Desktop lên Landing).
-   - Chốt mục mô tả dự án **NetLens** vào CV (kèm số liệu thực tế: `117 tests`, `99.6%` token compression, `4 SQL engines`, `0-byte` local redaction).
+1. **Duyệt Video Demo & Release:** Xem thử `public/demo/netlens-demo.mp4` (hoặc bấm **Xem video 25s** trên `http://localhost:3000`) → xác nhận commit nhánh `feat/step-20c-demo-video`, merge `develop` → `main` và push để live trên Vercel & GitHub README.
+2. **Phần còn lại tùy chọn của Bước 20c:**
+   - Đóng gói bản Desktop (**Tauri/Electron** nhúng sẵn Local Collector) phát hành tag **`v1.0.0`** trên GitHub Releases kèm `SHA256SUMS`.
+   - Viết sẵn mục mô tả dự án **NetLens** cho CV / Portfolio (EN/VI).

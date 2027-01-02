@@ -1,5 +1,6 @@
-# Exclude local-only collector, docs, tests, and agent configs from Vercel deploys
+# Exclude local-only collector, video studio, docs, tests, and agent configs from Vercel deploys
 collector/
+video/
 docs/
 tests/
 .agents/

@@ -13,9 +13,28 @@
 [![Tests](https://img.shields.io/badge/Vitest-117%20passing-10b981?logo=vitest&logoColor=white)](#quality-gates)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://netlens-three.vercel.app)
 
-**English** · [Tiếng Việt](./README.vi.md) · [Live App](https://netlens-three.vercel.app) · [Open Analyzer](https://netlens-three.vercel.app/app) · [Security Policy](./SECURITY.md)
+**English** · [Tiếng Việt](./README.vi.md) · [Live App](https://netlens-three.vercel.app) · [Open Analyzer](https://netlens-three.vercel.app/app) · [User Guide](./docs/USER_GUIDE.md) · [Security](./SECURITY.md)
+
+<br />
+
+<a href="https://netlens-three.vercel.app/demo/netlens-demo.mp4">
+  <img src="./public/demo/showcase-intro.jpg" alt="NetLens 25s Product Film — Click to watch 1080p 60fps demo" width="880" />
+</a>
+
+<sub>▶ <b><a href="https://netlens-three.vercel.app/demo/netlens-demo.mp4">Watch the 25s Product Film (1080p · 60fps · Lo-fi Audio)</a></b> — or open the <a href="https://netlens-three.vercel.app">interactive landing page</a> and click <b>Watch 25s film</b>.</sub>
 
 </div>
+
+---
+
+## Documentation & Quick Navigation
+
+| Topic | Direct Links |
+| :--- | :--- |
+| **Getting Started** | [Launch Web App (`/app`)](https://netlens-three.vercel.app/app) · [Quick Start (Self-Host)](#quick-start) · [Export `.har` Guide](./docs/USER_GUIDE.md#1-export--inspect-chrome-devtools-har-files) |
+| **Core Walkthrough** | [Privacy Redaction Proof](#1-privacy-redaction-proof) · [HTTP Waterfall & N+1](#2-http-waterfall--n1-rule-engine) · [4-Engine SQL Tree](#3-multi-db-sql-explain-tree-4-engines) |
+| **Local Dev Stream** | [Loopback Collector (`127.0.0.1:3001`)](./docs/USER_GUIDE.md#3-local-live-stream--6-backend-middleware-snippets) · [6 Backend Middleware Snippets](./docs/USER_GUIDE.md#connect-your-backend-dev-only) |
+| **Privacy & Security** | [5-Layer Defense Architecture](#architecture-overview) · [Security Policy](./SECURITY.md) · [Contributing](./CONTRIBUTING.md) |
 
 ---
 
@@ -24,8 +43,8 @@
 Chrome DevTools `.har` exports and SQL `EXPLAIN` plans are essential for debugging slow APIs and database bottlenecks—but uploading raw `.har` files to third-party SaaS tools leaks **JWTs, session cookies, API keys, and customer PII**.
 
 **NetLens** processes everything **100% locally inside your browser Web Worker** (`0 bytes` uploaded):
-- Open `F12 → Network` while dropping a `.har` file—you can verify **zero outbound network requests** leave your machine.
-- Compresses raw captures (`~45,000` tokens) into a double-redacted **`~180`-token summary (`99.6%` reduction)** only when you explicitly request AI Diagnosis.
+- Open `F12 → Network` while dropping a `.har` file to verify **zero outbound network requests** leave your machine.
+- Compresses raw captures (`~45,000` tokens) into a double-redacted **`~180`-token summary (`99.6%` reduction)** only when you explicitly click **AI Diagnosis**.
 
 | Capability | Typical Cloud HAR / APM Tools | NetLens (Local-First) |
 | :--- | :--- | :--- |
@@ -36,15 +55,40 @@ Chrome DevTools `.har` exports and SQL `EXPLAIN` plans are essential for debuggi
 
 ---
 
-## Key Features
+## Inside NetLens
 
-| Module | What It Does |
+### 1. Privacy Redaction Proof
+
+Drop `.har` files up to `30 MB` off the main thread. NetLens automatically scrubs **JWT/Bearer tokens, Cookies, API/CSRF/Session headers, Emails/Phones, and sensitive URL query & `#fragment` parameters**—then shows an interactive **Before vs After** proof table with one-click **Copy Safe JSON**.
+
+<p align="center">
+  <img src="./public/demo/netlens-demo-poster.jpg" alt="NetLens Privacy Shield — Before vs After Redaction Diff" width="840" />
+</p>
+
+### 2. HTTP Waterfall & N+1 Rule Engine
+
+Inspect dynamic KPI metrics, 4-phase timing breakdown (`DNS`, `Connect`, `TTFB`, `Download`), and deterministic 2-tier bottleneck alerts: **N+1 SQL loops**, **Duplicate API calls**, **Heavy Payload (>300 KB)**, and **Slow Server TTFB (>500 ms)**—complete with local EN/VI fix recommendations.
+
+<p align="center">
+  <img src="./public/demo/showcase-waterfall.jpg" alt="NetLens HTTP Waterfall and Deterministic N+1 Detection" width="840" />
+</p>
+
+### 3. Multi-DB SQL EXPLAIN Tree (4 Engines)
+
+Pure TypeScript parsers + interactive React Flow execution graph supporting **4 database engines** out of the box. Heavy `Seq / Table Scans` and `>= 10x` row estimation mismatches light up automatically.
+
+<p align="center">
+  <img src="./public/demo/showcase-sql-tree.jpg" alt="NetLens Multi-DB SQL EXPLAIN Tree across PostgreSQL, SQL Server, MySQL, and SQLite" width="840" />
+</p>
+
+| Engine | Export Command |
 | :--- | :--- |
-| **1. Privacy Redaction Proof** | Parses `.har` files up to `30 MB` off the main thread, redacts 5 secret classes (JWT/Bearer, Cookies, API/CSRF/Session headers, Emails/Phones, sensitive URL query & `#fragment` params), and displays a live **Before vs After** diff table with one-click **Copy Safe JSON**. |
-| **2. Interactive HTTP Waterfall & Rule Engine** | Dynamic KPI cards, timing breakdown (`DNS`, `Connect`, `TTFB`, `Download`), and deterministic 2-tier bottleneck detection: **N+1 SQL**, **Duplicate API Calls**, **Heavy Payload (>300 KB)**, and **Slow Server TTFB (>500 ms)** with built-in EN/VI local diagnostics. |
-| **3. Multi-DB SQL EXPLAIN Tree** | Pure TypeScript parsers + interactive React Flow execution tree supporting **4 database engines**: **PostgreSQL** (`EXPLAIN ANALYZE FORMAT JSON`), **SQL Server** (`.sqlplan` XML / `SET STATISTICS XML ON`), **MySQL / MariaDB** (`EXPLAIN FORMAT=JSON`), and **SQLite** (`EXPLAIN QUERY PLAN` JSON/CLI/tabular). Flags Heavy Seq/Table Scans and Row Estimation Mismatches (`>= 10x`). |
-| **4. Compact AI Diagnosis & Capability Snapshots** | Compresses top findings into a `< 300`-token summary for multi-provider AI (`Gemini`, `Groq`, `OpenRouter`). Zero-auth sharing via `nanoid(10)` capability URLs (`/s/[id]`) with TTL expiry (`1–30` days) and SHA-256 delete token protection. |
-| **5. Local Live Stream Collector** | Standalone loopback-only collector (`http://127.0.0.1:3001`, 200-event RAM ring buffer, zero extra dependencies) + dev-only middleware snippets for **ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, and **Spring Boot**. |
+| **PostgreSQL** | `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;` |
+| **SQL Server (SSMS)** | `Ctrl+M` → **Save Execution Plan As... (`.sqlplan`)** or `SET STATISTICS XML ON;` |
+| **MySQL / MariaDB** | `EXPLAIN FORMAT=JSON SELECT ...;` |
+| **SQLite** | `EXPLAIN QUERY PLAN SELECT ...;` (JSON rows, CLI tree, or pipe table) |
+
+> See [docs/USER_GUIDE.md](./docs/USER_GUIDE.md) for detailed export screenshots and troubleshooting.
 
 ---
 
@@ -75,7 +119,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. Built-in samples (`slow-ecommerce.har` plus PostgreSQL, SQL Server, MySQL, and SQLite execution plans) are ready to try with one click—no backend setup required for local analysis.
+Open `http://localhost:3000`. Built-in samples (`slow-ecommerce.har` plus PostgreSQL, SQL Server, MySQL, and SQLite execution plans) work immediately with one click—no database or AI API key required for local analysis.
 
 ### 2. Optional: Enable Local Live Stream Collector
 
@@ -85,7 +129,7 @@ In a second terminal (requires **Node.js 24+**):
 npm run collector
 ```
 
-Switch the top bar to **Local Live Stream** and copy the dev-only middleware snippet for your backend stack from the **Quick Connect** panel.
+Switch the top bar to **Local Live Stream** and copy the dev-only middleware snippet for **ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, or **Spring Boot** from the **Quick Connect** panel.
 
 ### 3. Environment Variables (Optional for AI & Shared Snapshots)
 
@@ -118,8 +162,8 @@ npm run build               # Next.js 16 Turbopack production build
 - **Framework:** Next.js 16 (App Router, Turbopack), React 19, TypeScript Strict
 - **UI & Visualization:** Tailwind CSS 4, Lucide Icons, React Flow (`@xyflow/react`)
 - **Core Engine:** Pure TypeScript (`src/lib/core/`), Web Worker, Zod v4, Vitest
-- **Backend & Persistence:** PostgreSQL + Drizzle ORM, Upstash Redis (with local memory fallback)
-- **Local Collector:** Standalone Node.js v24 `node:http` server (`collector/server.ts`)
+- **Storage & Edge Protection:** PostgreSQL + Drizzle ORM, Upstash Redis
+- **Demo Video Studio:** Isolated Remotion 4 composition (`video/`)
 
 ---
 

@@ -13,9 +13,28 @@
 [![Tests](https://img.shields.io/badge/Vitest-117%20passing-10b981?logo=vitest&logoColor=white)](#cổng-kiểm-chứng-chất-lượng)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel)](https://netlens-three.vercel.app)
 
-[English](./README.md) · **Tiếng Việt** · [Trang chủ Demo](https://netlens-three.vercel.app) · [Mở Web App](https://netlens-three.vercel.app/app) · [Chính sách Bảo mật](./SECURITY.md)
+[English](./README.md) · **Tiếng Việt** · [Trang chủ Demo](https://netlens-three.vercel.app) · [Mở Web App](https://netlens-three.vercel.app/app) · [Hướng dẫn sử dụng](./docs/USER_GUIDE.md) · [Bảo mật](./SECURITY.md)
+
+<br />
+
+<a href="https://netlens-three.vercel.app/demo/netlens-demo.mp4">
+  <img src="./public/demo/showcase-intro.jpg" alt="Video giới thiệu NetLens 25 giây — Bấm để xem bản 1080p 60fps" width="880" />
+</a>
+
+<sub>▶ <b><a href="https://netlens-three.vercel.app/demo/netlens-demo.mp4">Xem Video Giới thiệu 25 giây (1080p · 60fps · Nhạc nền Lo-fi)</a></b> — hoặc mở <a href="https://netlens-three.vercel.app">trang Landing tương tác</a> và bấm nút <b>Xem video 25s</b>.</sub>
 
 </div>
+
+---
+
+## Mục lục & Hướng dẫn nhanh
+
+| Chủ đề | Liên kết nhanh |
+| :--- | :--- |
+| **Bắt đầu nhanh** | [Mở Web App (`/app`)](https://netlens-three.vercel.app/app) · [Chạy cục bộ](#cài-đặt--chạy-cục-bộ) · [Cách xuất file `.har`](./docs/USER_GUIDE.md#1-export--inspect-chrome-devtools-har-files) |
+| **Từng lớp tính năng** | [Lá chắn Bảo mật](#1-lá-chắn-bảo-mật-privacy-redaction-proof) · [Biểu đồ Waterfall & N+1](#2-biểu-đồ-waterfall--rule-engine-2-tầng) · [Cây SQL 4 Hệ CSDL](#3-cây-sql-explain-đa-hệ-4-engines) |
+| **Bắt log dev thực chiến** | [Local Collector (`127.0.0.1:3001`)](./docs/USER_GUIDE.md#3-local-live-stream--6-backend-middleware-snippets) · [6 Snippet Middleware Backend](./docs/USER_GUIDE.md#connect-your-backend-dev-only) |
+| **Bảo mật & Mã nguồn mở** | [Chính sách Bảo mật](./SECURITY.md) · [Hướng dẫn Đóng góp](./CONTRIBUTING.md) · [Giấy phép MIT](./LICENSE) |
 
 ---
 
@@ -36,15 +55,40 @@ File `.har` xuất từ Chrome DevTools và kế hoạch thực thi SQL (`EXPLAI
 
 ---
 
-## Tính năng nổi bật
+## Bên trong NetLens
 
-| Phân hệ | Mô tả chi tiết |
+### 1. Lá chắn Bảo mật (Privacy Redaction Proof)
+
+Đọc file `.har` tối đa `30 MB` ngoài main thread, tự động che sạch **JWT/Bearer, Cookie phiên, Header API/CSRF/Session, Email/SĐT và Query/`#fragment` nhạy cảm**—kèm bảng đối chiếu **Trước vs Sau** trực quan và nút **Sao chép JSON an toàn**.
+
+<p align="center">
+  <img src="./public/demo/netlens-demo-poster.jpg" alt="Lá chắn Bảo mật NetLens — Đối chiếu che bí mật Trước và Sau" width="840" />
+</p>
+
+### 2. Biểu đồ Waterfall & Rule Engine 2 tầng
+
+Thẻ KPI tính động, phân rã độ trễ 4 pha (`DNS`, `Connect`, `TTFB`, `Download`) và bộ luật xác định tự động bắt lỗi **N+1 SQL**, **Gọi API trùng lặp**, **Payload nặng (>300 KB)** và **Server TTFB chậm (>500 ms)** kèm chẩn đoán hướng sửa song ngữ Anh/Việt ngay tại máy.
+
+<p align="center">
+  <img src="./public/demo/showcase-waterfall.jpg" alt="Biểu đồ HTTP Waterfall và phát hiện lỗi N+1 SQL của NetLens" width="840" />
+</p>
+
+### 3. Cây SQL EXPLAIN Đa hệ (4 Engines)
+
+Bộ phân tích Pure TypeScript + cây React Flow tương tác hỗ trợ sẵn **4 hệ cơ sở dữ liệu**. Mọi điểm nghẽn quét toàn bảng (`Seq / Table Scan`) và lệch ước lượng dòng (`>= 10x`) đều tự động bật cảnh báo đỏ.
+
+<p align="center">
+  <img src="./public/demo/showcase-sql-tree.jpg" alt="Cây thực thi SQL EXPLAIN đa hệ cho PostgreSQL, SQL Server, MySQL và SQLite" width="840" />
+</p>
+
+| Hệ CSDL | Lệnh xuất kế hoạch thực thi |
 | :--- | :--- |
-| **1. Lá chắn Bảo mật (Privacy Redaction Proof)** | Đọc file `.har` tối đa `30 MB` ngoài main thread, tự che 5 nhóm bí mật (JWT/Bearer, Cookie, Header API/CSRF/Session, Email/SĐT, Query & `#fragment` nhạy cảm) và đối chiếu trực tiếp **Trước vs Sau** kèm nút **Sao chép JSON an toàn**. |
-| **2. Biểu đồ Waterfall & Rule Engine 2 tầng** | Thẻ KPI tính động, phân rã độ trễ (`DNS`, `Connect`, `TTFB`, `Download`), tự động bắt lỗi **N+1 SQL**, **Gọi API trùng lặp**, **Payload nặng (>300 KB)** và **Server TTFB chậm (>500 ms)** kèm chẩn đoán cục bộ song ngữ Anh/Việt. |
-| **3. Cây SQL EXPLAIN Đa hệ CSDL (4 Engines)** | Bộ phân tích Pure TypeScript + cây React Flow tương tác hỗ trợ **PostgreSQL** (`EXPLAIN ANALYZE FORMAT JSON`), **SQL Server** (`.sqlplan` XML / `SET STATISTICS XML ON`), **MySQL / MariaDB** (`EXPLAIN FORMAT=JSON`) và **SQLite** (`EXPLAIN QUERY PLAN` JSON/CLI/bảng). Tự bắt quét toàn bảng (`Seq/Table Scan`) và lệch ước lượng dòng (`>= 10x`). |
-| **4. AI Chẩn đoán & Chia sẻ Snapshot Zero-Auth** | Nén các điểm nghẽn chính xuống `< 300 tokens` gửi qua AI Adapter hỗ trợ **Gemini / Groq / OpenRouter**. Chia sẻ bằng Capability URL `nanoid(10)` (`/s/[id]`), tự hết hạn (`1–30` ngày) và bảo vệ quyền xóa bằng `SHA-256` + `timingSafeEqual`. |
-| **5. Local Live Stream Collector** | Máy chủ thu log chạy riêng trên `127.0.0.1:3001` (bộ đệm RAM 200 sự kiện, 0 thư viện ngoài, chống DNS rebinding & siết CORS) kèm sẵn middleware mẫu cho **ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask** và **Spring Boot**. |
+| **PostgreSQL** | `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT ...;` |
+| **SQL Server (SSMS)** | `Ctrl+M` → **Save Execution Plan As... (`.sqlplan`)** hoặc `SET STATISTICS XML ON;` |
+| **MySQL / MariaDB** | `EXPLAIN FORMAT=JSON SELECT ...;` |
+| **SQLite** | `EXPLAIN QUERY PLAN SELECT ...;` (JSON rows, cây CLI hoặc bảng pipe) |
+
+> Xem thêm hướng dẫn chi tiết từng bước tại [docs/USER_GUIDE.md](./docs/USER_GUIDE.md).
 
 ---
 
@@ -70,7 +114,7 @@ Mở terminal thứ hai (yêu cầu **Node.js 24+**):
 npm run collector
 ```
 
-Chuyển chế độ trên thanh trên cùng sang **Live Stream Cục bộ** và sao chép đoạn middleware cho backend của bạn trong khung **Kết nối nhanh Middleware**.
+Chuyển chế độ trên thanh trên cùng sang **Live Stream Cục bộ** và sao chép đoạn middleware cho backend của bạn (**ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, **Spring Boot**) trong khung **Kết nối nhanh Middleware**.
 
 *(Trên Windows PowerShell, dùng `npm.cmd` và `npx.cmd` thay cho `npm` / `npx`.)*
 
