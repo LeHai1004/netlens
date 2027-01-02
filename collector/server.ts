@@ -27,6 +27,7 @@ export const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'http://[::1]:3000',
+  'https://netlens-three.vercel.app',
 ] as const;
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -615,13 +616,22 @@ export function createCollectorServer(options?: CollectorOptions): {
           'GET, POST, DELETE, OPTIONS';
         corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type';
         corsHeaders['Access-Control-Max-Age'] = '600';
+        if (
+          req.headers['access-control-request-private-network'] === 'true'
+        ) {
+          corsHeaders['Access-Control-Allow-Private-Network'] = 'true';
+        }
       }
 
       if (method === 'OPTIONS') {
+        const varyHeader =
+          req.headers['access-control-request-private-network'] === 'true'
+            ? 'Origin, Access-Control-Request-Private-Network'
+            : 'Origin';
         res.writeHead(204, {
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
-          Vary: 'Origin',
+          Vary: varyHeader,
           ...corsHeaders,
         });
         res.end();
@@ -818,6 +828,7 @@ export function createCollectorServer(options?: CollectorOptions): {
 }
 
 function isDirectExecution(): boolean {
+  if (typeof import.meta?.url !== 'string') return false;
   const entry = process.argv[1];
   if (!entry) return false;
   let resolvedPath = path.resolve(entry);
@@ -833,7 +844,7 @@ function isDirectExecution(): boolean {
   return import.meta.url === entryUrl;
 }
 
-if (isDirectExecution()) {
+export function startCollectorCli(): void {
   const envHost = process.env.COLLECTOR_HOST ?? DEFAULT_COLLECTOR_HOST;
   const rawPort = process.env.COLLECTOR_PORT;
   const envPort = rawPort ? Number(rawPort) : DEFAULT_COLLECTOR_PORT;
@@ -868,15 +879,15 @@ if (isDirectExecution()) {
 
   server.listen(port, host, () => {
     const displayUrl = `http://${formatUrlHost(host)}:${port}`;
-    console.log(
-      `[netlens-collector] Listening on ${displayUrl} (RAM ring buffer: ${MAX_BUFFER_SIZE} events)`
-    );
-    console.log(
-      `[netlens-collector] Allowed CORS origins: ${allowedOrigins.join(', ')}`
-    );
-    console.log(
-      `[netlens-collector] Endpoints: POST /api/ingest | GET /api/events | DELETE /api/events | GET /health`
-    );
+    console.log('');
+    console.log('  NetLens Local Agent (Live Stream Collector)');
+    console.log('  -------------------------------------------');
+    console.log(`  Listening : ${displayUrl} (RAM ring buffer: ${MAX_BUFFER_SIZE} events)`);
+    console.log('  Web UI    : https://netlens-three.vercel.app/app?mode=live');
+    console.log(`  Ingest    : POST ${displayUrl}/api/ingest`);
+    console.log(`  CORS      : ${allowedOrigins.join(', ')}`);
+    console.log('  Press Ctrl+C to stop.');
+    console.log('');
   });
 
   const shutdown = (signal: string) => {
@@ -889,4 +900,8 @@ if (isDirectExecution()) {
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+if (isDirectExecution()) {
+  startCollectorCli();
 }

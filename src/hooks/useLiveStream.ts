@@ -9,6 +9,7 @@ import {
   POLL_TIMEOUT_MS,
   type LiveStreamEvent,
   buildSimulatedPayload,
+  canPollLocalCollector,
   createInitialDemoEvents,
   createLocalDemoEvent,
   isLocalHttpOrigin,
@@ -32,6 +33,16 @@ function getLocalOriginSnapshot(): boolean {
   return isLocalHttpOrigin(window.location.protocol, window.location.hostname);
 }
 
+function getCanPollSnapshot(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return canPollLocalCollector(
+    window.location.protocol,
+    window.location.hostname
+  );
+}
+
 function getServerOriginSnapshot(): boolean {
   return false;
 }
@@ -40,6 +51,11 @@ export function useLiveStream(enabled: boolean) {
   const isLocalEnvironment = useSyncExternalStore(
     subscribeNoop,
     getLocalOriginSnapshot,
+    getServerOriginSnapshot
+  );
+  const canPoll = useSyncExternalStore(
+    subscribeNoop,
+    getCanPollSnapshot,
     getServerOriginSnapshot
   );
 
@@ -117,7 +133,7 @@ export function useLiveStream(enabled: boolean) {
   useEffect(() => {
     generationRef.current += 1;
 
-    if (!enabled || !isLocalEnvironment || paused) {
+    if (!enabled || !canPoll || paused) {
       activePollControllerRef.current?.abort();
       activePollControllerRef.current = null;
       return;
@@ -153,7 +169,7 @@ export function useLiveStream(enabled: boolean) {
       activePollControllerRef.current = null;
       window.clearInterval(intervalId);
     };
-  }, [enabled, isLocalEnvironment, paused, pollOnce]);
+  }, [enabled, canPoll, paused, pollOnce]);
 
   const simulate = useCallback(async () => {
     if (paused || simulating) return;
@@ -172,7 +188,7 @@ export function useLiveStream(enabled: boolean) {
     };
 
     try {
-      if (isLocalEnvironment && collectorOnline) {
+      if (canPoll && collectorOnline) {
         const ingestController = new AbortController();
         const ingestTimer = window.setTimeout(
           () => ingestController.abort(),
@@ -220,21 +236,21 @@ export function useLiveStream(enabled: boolean) {
       if (generationRef.current !== reqGen) {
         return;
       }
-      if (isLocalEnvironment) {
+      if (canPoll) {
         setCollectorOnline(false);
       }
       appendDemoEvent();
     } finally {
       setSimulating(false);
     }
-  }, [collectorOnline, isLocalEnvironment, paused, pollOnce, simulating]);
+  }, [canPoll, collectorOnline, paused, pollOnce, simulating]);
 
   const clear = useCallback(async () => {
     generationRef.current += 1;
     activePollControllerRef.current?.abort();
     activePollControllerRef.current = null;
 
-    if (isLocalEnvironment && collectorOnline) {
+    if (canPoll && collectorOnline) {
       const clearController = new AbortController();
       const clearTimer = window.setTimeout(
         () => clearController.abort(),
@@ -261,17 +277,17 @@ export function useLiveStream(enabled: boolean) {
       }
     }
     setDemoEvents([]);
-  }, [collectorOnline, isLocalEnvironment]);
+  }, [canPoll, collectorOnline]);
 
-  const connectionStatus: LiveConnectionStatus = !isLocalEnvironment
-    ? 'hosted-demo'
-    : paused
-      ? 'paused'
-      : collectorOnline
-        ? 'connected'
-        : 'disconnected';
+  const connectionStatus: LiveConnectionStatus = paused
+    ? 'paused'
+    : collectorOnline
+      ? 'connected'
+      : isLocalEnvironment
+        ? 'disconnected'
+        : 'hosted-demo';
 
-  const events = isLocalEnvironment && collectorOnline ? collectorEvents : demoEvents;
+  const events = canPoll && collectorOnline ? collectorEvents : demoEvents;
 
   return {
     connectionStatus,

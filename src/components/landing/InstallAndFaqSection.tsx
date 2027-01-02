@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
   Globe,
   ShieldCheck,
@@ -16,6 +17,11 @@ import {
 
 import { NetLensLogo } from '@/components/ui/NetLensLogo';
 import type { Locale } from '@/lib/i18n';
+import {
+  COLLECTOR_CJS_DOWNLOAD_URL,
+  COLLECTOR_EXE_DOWNLOAD_URL,
+  COLLECTOR_RELEASES_URL,
+} from '@/lib/live-stream';
 import { Reveal } from './Reveal';
 
 const GITHUB_URL = 'https://github.com/LeHai1004/netlens';
@@ -218,13 +224,13 @@ npm run build               # Next.js 16 production build`;
             <div className="mx-auto max-w-2xl text-center space-y-4">
               <h2 className="text-balance text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
                 {isVi
-                  ? 'Bắt đầu ngay trong 1 giây. Hoặc tự chạy trên máy bạn.'
-                  : 'Start in 1 second on the web. Or self-host locally.'}
+                  ? 'Phân tích HAR & SQL ngay trên Web. Tải 1 file .exe cho Live Stream.'
+                  : 'Analyze HAR & SQL on the Web. Download 1 .exe Agent for Live Stream.'}
               </h2>
               <p className="text-pretty text-base leading-relaxed text-zinc-400 sm:text-lg">
                 {isVi
-                  ? 'Chọn cách sử dụng phù hợp—từ mở thẳng trình duyệt không cần cài đặt đến tự chạy Local Live Stream Collector bằng Node 24+.'
-                  : 'Pick the workflow that fits—zero-install browser analysis, local live traffic streaming, or full test verification.'}
+                  ? 'Không cần clone repo hay cài Node.js: HAR, Waterfall, SQL 4-DB chạy thẳng trên trình duyệt; riêng Live Stream chỉ cần tải NetLens Local Agent (.exe) mở lên là web tự kết nối.'
+                  : 'Zero git clone or Node.js required: HAR, Waterfall, and 4-DB SQL run directly in your browser; for real-time Live Stream, just run the standalone NetLens Local Agent (.exe) and this web app connects automatically.'}
               </p>
             </div>
           </Reveal>
@@ -240,9 +246,9 @@ npm run build               # Next.js 16 production build`;
                 >
                   {(
                     [
-                      { id: 'web', icon: Globe, en: 'Instant Web App', vi: 'Dùng ngay trên Web' },
-                      { id: 'local', icon: Terminal, en: 'Self-Host & Collector', vi: 'Tự chạy Local + Collector' },
-                      { id: 'verify', icon: Wrench, en: 'Verify 117 Tests', vi: 'Kiểm chứng 117 Tests' },
+                      { id: 'web', icon: Globe, en: 'Web App (0 Install)', vi: 'Dùng trên Web (0 cài đặt)' },
+                      { id: 'local', icon: Download, en: 'Download .exe Agent (Live Stream)', vi: 'Tải .exe Agent (Live Stream)' },
+                      { id: 'verify', icon: Wrench, en: 'Self-Host & 117 Tests', vi: 'Tự build & 117 Tests' },
                     ] as const
                   ).map((tab) => {
                     const Icon = tab.icon;
@@ -267,7 +273,7 @@ npm run build               # Next.js 16 production build`;
                   })}
                 </div>
 
-                {installTab !== 'web' && (
+                {installTab === 'verify' && (
                   <div className="inline-flex rounded-full border border-white/10 bg-[#060911] p-0.5 text-xs">
                     <button
                       type="button"
@@ -305,13 +311,16 @@ npm run build               # Next.js 16 production build`;
                     >
                       <div className="nl-card-surface flex h-full flex-col justify-between gap-4 rounded-xl border border-white/10 bg-[#0f1422] p-5 group-hover:border-sky-400/45">
                         <div className="space-y-2">
+                          <span className="inline-block rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                            {isVi ? '100% trên trình duyệt' : '100% in browser'}
+                          </span>
                           <h3 className="text-base font-semibold text-white">
                             {isVi ? 'Phân tích HAR & Waterfall' : 'HAR & Waterfall Analyzer'}
                           </h3>
                           <p className="text-xs leading-relaxed text-zinc-400">
                             {isVi
-                              ? 'Kéo thả file .har hoặc bấm nạp mẫu slow-ecommerce.har với 11 bí mật mẫu.'
-                              : 'Drop any Chrome .har file or load built-in slow-ecommerce.har in 1 click.'}
+                              ? 'Kéo thả file .har hoặc bấm nạp mẫu slow-ecommerce.har với 11 bí mật mẫu—không cần cài gì.'
+                              : 'Drop any Chrome .har file or load built-in slow-ecommerce.har in 1 click—zero install.'}
                           </p>
                         </div>
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
@@ -327,13 +336,16 @@ npm run build               # Next.js 16 production build`;
                     >
                       <div className="nl-card-surface flex h-full flex-col justify-between gap-4 rounded-xl border border-white/10 bg-[#0f1422] p-5 group-hover:border-sky-400/45">
                         <div className="space-y-2">
+                          <span className="inline-block rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                            {isVi ? '100% trên trình duyệt' : '100% in browser'}
+                          </span>
                           <h3 className="text-base font-semibold text-white">
                             {isVi ? 'Cây SQL EXPLAIN (4 Hệ DB)' : '4-Engine SQL EXPLAIN Tree'}
                           </h3>
                           <p className="text-xs leading-relaxed text-zinc-400">
                             {isVi
-                              ? 'Có sẵn 4 mẫu PostgreSQL, SQL Server .sqlplan, MySQL và SQLite để thử ngay.'
-                              : 'Includes 4 one-click sample plans for PG, SQL Server, MySQL, and SQLite.'}
+                              ? 'Có sẵn 4 mẫu PostgreSQL, SQL Server .sqlplan, MySQL và SQLite để phân tích trực tiếp trên web.'
+                              : 'Includes 4 one-click sample plans for PG, SQL Server, MySQL, and SQLite directly on the web.'}
                           </p>
                         </div>
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
@@ -349,13 +361,16 @@ npm run build               # Next.js 16 production build`;
                     >
                       <div className="nl-card-surface flex h-full flex-col justify-between gap-4 rounded-xl border border-white/10 bg-[#0f1422] p-5 group-hover:border-emerald-400/45">
                         <div className="space-y-2">
+                          <span className="inline-block rounded-md bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                            {isVi ? 'Web + 1 file .exe Agent' : 'Web + 1-click .exe Agent'}
+                          </span>
                           <h3 className="text-base font-semibold text-white">
                             {isVi ? 'Live Stream & 6 Snippet' : 'Live Stream & 6 Snippets'}
                           </h3>
                           <p className="text-xs leading-relaxed text-zinc-400">
                             {isVi
-                              ? 'Lấy sẵn middleware dev cho ASP.NET Core, Next.js, Express, FastAPI, Flask, Spring.'
-                              : 'Copy dev-only middleware snippets and inspect loopback traffic live.'}
+                              ? 'Dùng thử Demo ngay trên web hoặc mở file .exe Agent để web tự bắt log backend local trực tiếp.'
+                              : 'Preview Demo Mode on the web or open the .exe Agent so this web app captures real local traffic live.'}
                           </p>
                         </div>
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
@@ -368,56 +383,155 @@ npm run build               # Next.js 16 production build`;
                 )}
 
                 {installTab === 'local' && (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm text-zinc-300">
-                        {isVi
-                          ? 'Yêu cầu Node.js 24+ cho Local Collector. Không cần cấu hình database để chạy tính năng cốt lõi.'
-                          : 'Requires Node.js 24+ for the Local Collector. Zero database configuration required for core analysis.'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => copyCommand('local', localCommands)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
-                      >
-                        {copiedId === 'local' ? (
-                          <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>{copiedId === 'local' ? (isVi ? 'Đã chép' : 'Copied') : (isVi ? 'Chép lệnh' : 'Copy')}</span>
-                      </button>
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] p-5">
+                      <div className="max-w-2xl space-y-1.5">
+                        <h3 className="text-base font-bold text-white">
+                          {isVi
+                            ? 'NetLens Local Agent — Tải 1 file .exe, không cần clone repo hay cài Node.js'
+                            : 'NetLens Local Agent — Single .exe download, no git clone or Node.js needed'}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-zinc-300">
+                          {isVi
+                            ? 'Click đúp file .exe để mở cổng loopback 127.0.0.1:3001. Agent sẽ tự mở trang Live Stream trên web và kết nối trực tiếp vào backend dev của bạn (Chrome / Edge / Firefox).'
+                            : 'Double-click the .exe to start 127.0.0.1:3001 locally. It automatically opens the hosted Live Stream web app and streams your local backend traffic directly (Chrome / Edge / Firefox).'}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <a
+                          href={COLLECTOR_EXE_DOWNLOAD_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+                        >
+                          <Download className="size-4" aria-hidden="true" />
+                          <span>
+                            {isVi
+                              ? 'Tải Windows (.exe)'
+                              : 'Download Windows (.exe)'}
+                          </span>
+                        </a>
+                        <a
+                          href={COLLECTOR_CJS_DOWNLOAD_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
+                        >
+                          <Terminal className="size-3.5 text-sky-400" aria-hidden="true" />
+                          <span>
+                            {isVi ? 'macOS / Linux (.cjs)' : 'macOS / Linux (.cjs)'}
+                          </span>
+                        </a>
+                      </div>
                     </div>
-                    <pre className="overflow-x-auto rounded-xl border border-white/10 bg-[#060911] p-4 font-mono text-xs leading-relaxed text-emerald-200">
-                      <code>{localCommands}</code>
-                    </pre>
+
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      {[
+                        {
+                          title: isVi ? 'Bước 1 · Tải & Mở Agent' : 'Step 1 · Download & Run',
+                          desc: isVi
+                            ? 'Windows: click đúp netlens-collector-win-x64.exe. macOS/Linux: chạy node netlens-collector.cjs.'
+                            : 'Windows: double-click netlens-collector-win-x64.exe. macOS/Linux: run node netlens-collector.cjs.',
+                        },
+                        {
+                          title: isVi ? 'Bước 2 · Dán Snippet Dev' : 'Step 2 · Paste Dev Snippet',
+                          desc: isVi
+                            ? 'Copy 1 trong 6 snippet middleware (ASP.NET Core + EF, Next.js, Express, FastAPI, Flask, Spring) vào dự án dev.'
+                            : 'Copy any of the 6 dev-only middleware snippets into your local backend.',
+                        },
+                        {
+                          title: isVi ? 'Bước 3 · Soi Live trên Web' : 'Step 3 · Inspect Live on Web',
+                          desc: isVi
+                            ? 'Mở thẳng netlens-three.vercel.app/app?mode=live — trạng thái tự chuyển xanh Connected và bắt N+1 tức thì.'
+                            : 'Open netlens-three.vercel.app/app?mode=live — status flips to green Connected and flags N+1 live.',
+                        },
+                      ].map((step) => (
+                        <div
+                          key={step.title}
+                          className="rounded-xl border border-white/[0.08] bg-[#0f1422] p-4"
+                        >
+                          <div className="font-mono text-xs font-semibold text-sky-300">
+                            {step.title}
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                            {step.desc}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-zinc-400">
+                      <span>
+                        {isVi
+                          ? 'Kiểm tra mã băm SHA256SUMS.txt kèm theo trên trang GitHub Releases.'
+                          : 'Verify SHA256SUMS.txt attached alongside binaries on GitHub Releases.'}
+                      </span>
+                      <a
+                        href={COLLECTOR_RELEASES_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-sky-300 hover:text-sky-200"
+                      >
+                        <span>{isVi ? 'Xem tất cả bản tải GitHub Releases' : 'View all GitHub Releases'}</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                 )}
 
                 {installTab === 'verify' && (
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm text-zinc-300">
-                        {isVi
-                          ? 'Tự chạy toàn bộ 5 cổng kiểm chứng chất lượng và bảo mật ngay trên máy bạn.'
-                          : 'Run all 5 automated quality, type-safety, and security test gates locally.'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => copyCommand('verify', verifyCommands)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
-                      >
-                        {copiedId === 'verify' ? (
-                          <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>{copiedId === 'verify' ? (isVi ? 'Đã chép' : 'Copied') : (isVi ? 'Chép lệnh' : 'Copy')}</span>
-                      </button>
+                  <div className="space-y-5">
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-200">
+                          {isVi
+                            ? 'Tự chạy toàn bộ mã nguồn (dành cho dev muốn fork / đóng góp):'
+                            : 'Self-host full source code (for contributors / custom deployments):'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => copyCommand('local', localCommands)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
+                        >
+                          {copiedId === 'local' ? (
+                            <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <Copy className="size-3.5" aria-hidden="true" />
+                          )}
+                          <span>{copiedId === 'local' ? (isVi ? 'Đã chép' : 'Copied') : (isVi ? 'Chép lệnh' : 'Copy')}</span>
+                        </button>
+                      </div>
+                      <pre className="overflow-x-auto rounded-xl border border-white/10 bg-[#060911] p-4 font-mono text-xs leading-relaxed text-emerald-200">
+                        <code>{localCommands}</code>
+                      </pre>
                     </div>
-                    <pre className="overflow-x-auto rounded-xl border border-white/10 bg-[#060911] p-4 font-mono text-xs leading-relaxed text-sky-200">
-                      <code>{verifyCommands}</code>
-                    </pre>
+
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-200">
+                          {isVi
+                            ? 'Chạy đủ 5 cổng kiểm chứng chất lượng & bảo mật (117 tests):'
+                            : 'Run all 5 automated quality & security gates (117 tests):'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => copyCommand('verify', verifyCommands)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
+                        >
+                          {copiedId === 'verify' ? (
+                            <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <Copy className="size-3.5" aria-hidden="true" />
+                          )}
+                          <span>{copiedId === 'verify' ? (isVi ? 'Đã chép' : 'Copied') : (isVi ? 'Chép lệnh' : 'Copy')}</span>
+                        </button>
+                      </div>
+                      <pre className="overflow-x-auto rounded-xl border border-white/10 bg-[#060911] p-4 font-mono text-xs leading-relaxed text-sky-200">
+                        <code>{verifyCommands}</code>
+                      </pre>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                       <a
                         href={`${GITHUB_URL}/blob/main/docs/USER_GUIDE.md`}
