@@ -5,11 +5,7 @@ import { useMemo, useState } from 'react';
 import { AiDiagnosisCard } from '@/components/ai/AiDiagnosisCard';
 import { DropzoneCard } from '@/components/import/DropzoneCard';
 import { RedactionDiffTable } from '@/components/import/RedactionDiffTable';
-import {
-  type AnalyzerTab,
-  Topbar,
-  type WorkspaceMode,
-} from '@/components/layout/Topbar';
+import { Topbar } from '@/components/layout/Topbar';
 import { LiveStreamView } from '@/components/live/LiveStreamView';
 import { type ShareDraft, ShareModal } from '@/components/share/ShareModal';
 import { SqlTreeView } from '@/components/sql-tree/SqlTreeView';
@@ -20,6 +16,8 @@ import { useAnalyzerWorker } from '@/hooks/useAnalyzerWorker';
 import { useLiveStream } from '@/hooks/useLiveStream';
 import { useLocale } from '@/hooks/useLocale';
 import { useSqlExplain } from '@/hooks/useSqlExplain';
+import { useWorkspaceNav } from '@/hooks/useWorkspaceNav';
+import { detectExplainDialect } from '@/lib/core/explain-parser';
 import { DEFAULT_REDACTION_RULES, redactTrace } from '@/lib/core/redactor';
 import type { RedactionRules, TraceSpan } from '@/lib/core/types';
 import { DICTIONARIES } from '@/lib/i18n';
@@ -38,8 +36,7 @@ function computeTotalDurationMs(spans: TraceSpan[]): number {
 
 export default function HomePage() {
   const { locale, toggleLocale } = useLocale();
-  const [mode, setMode] = useState<WorkspaceMode>('public');
-  const [activeTab, setActiveTab] = useState<AnalyzerTab>('import');
+  const { mode, setMode, activeTab, setActiveTab } = useWorkspaceNav();
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -300,6 +297,7 @@ export default function HomePage() {
                     void sqlAi.runDiagnosis(
                       {
                         kind: 'explain',
+                        dialect: detectExplainDialect(sql.analysis!.plan),
                         findings: sql.analysis!.findings,
                         totalDurationMs: sql.analysis!.plan.actualTimeMs,
                         requestCount: 1,

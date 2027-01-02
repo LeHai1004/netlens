@@ -57,15 +57,17 @@ const SAMPLE_DIALECTS: SqlExplainDialect[] = [
   'postgresql',
   'sqlserver',
   'mysql',
+  'sqlite',
 ];
 
 const DIALECT_BADGE_TONE: Record<
   SqlExplainDialect,
-  'blue' | 'violet' | 'amber'
+  'blue' | 'violet' | 'amber' | 'emerald'
 > = {
   postgresql: 'blue',
   sqlserver: 'violet',
   mysql: 'amber',
+  sqlite: 'emerald',
 };
 
 export function SqlTreeView({
@@ -173,7 +175,7 @@ export function SqlTreeView({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,.sqlplan,.xml,application/json,application/xml,text/xml"
+              accept=".json,.sqlplan,.xml,.txt,application/json,application/xml,text/xml,text/plain"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -227,7 +229,7 @@ export function SqlTreeView({
             </button>
           </div>
 
-          <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+          <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-4">
             {SAMPLE_DIALECTS.map((dialect) => {
               const hint = dict.sqlTree.exportHints[dialect];
               return (

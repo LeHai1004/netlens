@@ -9,9 +9,18 @@ export type Locale = 'en' | 'vi';
 export const LOCALE_STORAGE_KEY = 'netlens:locale';
 
 export interface Dictionary {
+  locale: Locale;
   tagline: string;
   localBadge: string;
   privacyPill: string;
+  diagnosisLabels: {
+    why: string;
+    impact: string;
+    approach: string;
+    copy: string;
+    copied: string;
+    copyUnavailable: string;
+  };
   modes: {
     public: string;
     live: string;
@@ -104,6 +113,8 @@ export interface Dictionary {
       noTiming: string;
       findingsHeading: string;
       noFindings: string;
+      httpServerError: (status: number) => string;
+      httpClientError: (status: number) => string;
       sqlHeading: string;
       sqlTimes: (count: number) => string;
       headersHeading: string;
@@ -135,9 +146,11 @@ export interface Dictionary {
     exportHints: Record<SqlExplainDialect, { label: string; command: string }>;
     errors: Record<ParseError['code'], string>;
     bottleneckBadge: (pct: number) => string;
+    scanWarnBadge: string;
     mismatchBadge: string;
     indexedBadge: string;
     okBadge: string;
+    sqliteStrategyHint: string;
     rowsRemoved: (count: string) => string;
     estVsActual: (est: string, actual: string) => string;
     inspector: {
@@ -207,6 +220,7 @@ export interface Dictionary {
   snapshot: {
     loading: string;
     readOnlyBadge: string;
+    openAnalyzer: string;
     backHome: string;
     createdAt: string;
     expiresAt: string;
@@ -216,6 +230,7 @@ export interface Dictionary {
     loadErrorTitle: string;
     deleteHeading: string;
     ownerKeyFound: string;
+    guestDeleteHint: string;
     deleteButton: string;
     confirmDelete: string;
     cancel: string;
@@ -277,6 +292,7 @@ export interface Dictionary {
       heavy: string;
       slow: string;
       serverError: string;
+      clientError: string;
       ok: string;
     };
     redactedHint: (count: number) => string;
@@ -294,9 +310,18 @@ export interface Dictionary {
 }
 
 const en: Dictionary = {
+  locale: 'en',
   tagline: 'Local-First HAR & SQL Observability',
   localBadge: 'Local-First',
   privacyPill: '0 bytes uploaded • Runs in Web Worker',
+  diagnosisLabels: {
+    why: 'Diagnosis',
+    impact: 'Impact',
+    approach: 'Approach',
+    copy: 'Copy diagnosis',
+    copied: 'Copied',
+    copyUnavailable: 'Copy failed',
+  },
   modes: {
     public: 'Public Analyzer',
     live: 'Local Live Stream',
@@ -411,6 +436,10 @@ const en: Dictionary = {
       noTiming: 'No phase-level timing recorded.',
       findingsHeading: 'Rule Engine Findings',
       noFindings: 'No bottleneck rule triggered. Request looks healthy.',
+      httpServerError: (status) =>
+        `No performance bottleneck rule triggered, but the server returned HTTP ${status} (5xx). Check backend error logs and stack trace.`,
+      httpClientError: (status) =>
+        `No performance bottleneck rule triggered, but the request returned HTTP ${status} (4xx). Check the route, input payload, or permissions.`,
       sqlHeading: 'Normalized SQL Spans',
       sqlTimes: (count) => `${count}×`,
       headersHeading: 'Sanitized Headers',
@@ -422,13 +451,13 @@ const en: Dictionary = {
   sqlTree: {
     emptyTitle: 'Multi-DB SQL Execution Plan Analyzer',
     emptySubtitle:
-      'Auto-detects PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, and MySQL / MariaDB EXPLAIN FORMAT=JSON — parsed 100% locally.',
-    uploadTitle: 'Drop a .sqlplan, .xml, or .json execution plan file here',
+      'Auto-detects PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, MySQL / MariaDB EXPLAIN JSON, and SQLite EXPLAIN QUERY PLAN — parsed 100% locally.',
+    uploadTitle: 'Drop a .sqlplan, .xml, .json, or .txt execution plan file here',
     uploadButton: 'Choose plan file',
-    uploadHint: 'Supports .sqlplan (SSMS), .xml, .json • Up to 5 MB',
-    pasteLabel: 'Or paste raw EXPLAIN JSON / Showplan XML',
+    uploadHint: 'Supports .sqlplan (SSMS), .xml, .json, .txt (SQLite) • Up to 5 MB',
+    pasteLabel: 'Or paste raw EXPLAIN JSON, Showplan XML, or SQLite EXPLAIN QUERY PLAN',
     pastePlaceholder:
-      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}',
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] or QUERY PLAN text',
     analyzeButton: 'Analyze Execution Plan',
     samplePrefix: 'Quick samples:',
     loadSample: 'Load Sample',
@@ -443,6 +472,7 @@ const en: Dictionary = {
       postgresql: 'PostgreSQL',
       sqlserver: 'SQL Server',
       mysql: 'MySQL / MariaDB',
+      sqlite: 'SQLite',
     },
     exportGuideTitle: 'How to export an Execution Plan',
     exportHints: {
@@ -458,18 +488,24 @@ const en: Dictionary = {
         label: 'MySQL / MariaDB',
         command: 'EXPLAIN FORMAT=JSON SELECT ...;',
       },
+      sqlite: {
+        label: 'SQLite',
+        command: 'EXPLAIN QUERY PLAN SELECT ...; (JSON rows or CLI text)',
+      },
     },
     errors: {
       EMPTY_INPUT: 'Execution plan input is empty.',
-      INVALID_JSON: 'Input is not valid JSON or SQL Server XML.',
+      INVALID_JSON: 'Input is not valid JSON, SQL Server XML, or SQLite EXPLAIN QUERY PLAN text.',
       INVALID_SCHEMA:
-        'Unsupported SQL plan format (expected PostgreSQL JSON, SQL Server .sqlplan XML, or MySQL FORMAT=JSON).',
+        'Unsupported SQL plan format (expected PostgreSQL JSON, SQL Server .sqlplan XML, MySQL FORMAT=JSON, or SQLite EXPLAIN QUERY PLAN).',
       TOO_LARGE: 'Execution plan exceeds the 5 MB browser limit.',
     },
     bottleneckBadge: (pct) => `BOTTLENECK: ${pct}% time`,
+    scanWarnBadge: 'Full Table Scan',
     mismatchBadge: 'Row Est. Mismatch',
     indexedBadge: 'Indexed Access',
     okBadge: 'Execution Node',
+    sqliteStrategyHint: 'SQLite query plan (strategy only • no ms/row stats)',
     rowsRemoved: (count) => `rows removed: ${count}`,
     estVsActual: (est, actual) => `est: ${est} vs actual: ${actual}`,
     inspector: {
@@ -552,6 +588,7 @@ const en: Dictionary = {
   snapshot: {
     loading: 'Loading shared snapshot...',
     readOnlyBadge: 'Shared Snapshot • Read-only',
+    openAnalyzer: 'Analyze new file',
     backHome: 'Analyze your own trace',
     createdAt: 'Created',
     expiresAt: 'Expires',
@@ -562,11 +599,12 @@ const en: Dictionary = {
     loadErrorTitle: 'Could not load snapshot',
     deleteHeading: 'Snapshot Ownership',
     ownerKeyFound: 'Delete key found on this browser',
+    guestDeleteHint: 'Creator on another device?',
     deleteButton: 'Delete snapshot',
     confirmDelete: 'Confirm permanent delete',
     cancel: 'Cancel',
     deleting: 'Deleting...',
-    manualTokenToggle: 'Use a delete key manually',
+    manualTokenToggle: 'Enter delete key',
     manualTokenPlaceholder: 'Paste deleteToken...',
     deletedTitle: 'Snapshot permanently deleted',
     deletedBody:
@@ -628,6 +666,7 @@ const en: Dictionary = {
       heavy: 'Heavy Payload',
       slow: 'Slow TTFB',
       serverError: '5xx Error',
+      clientError: '4xx Error',
       ok: 'Healthy',
     },
     redactedHint: (count) => `${count} secret${count === 1 ? '' : 's'} redacted`,
@@ -651,9 +690,18 @@ const en: Dictionary = {
 };
 
 const vi: Dictionary = {
+  locale: 'vi',
   tagline: 'Phân tích HAR & SQL ưu tiên cục bộ',
   localBadge: 'Local-First',
   privacyPill: '0 byte gửi lên mạng • Chạy trong Web Worker',
+  diagnosisLabels: {
+    why: 'Giải thích',
+    impact: 'Tác động',
+    approach: 'Hướng tiếp cận',
+    copy: 'Copy chẩn đoán',
+    copied: 'Đã copy',
+    copyUnavailable: 'Lỗi copy',
+  },
   modes: {
     public: 'Phân tích File',
     live: 'Live Stream Cục bộ',
@@ -767,6 +815,10 @@ const vi: Dictionary = {
       noTiming: 'Không có số liệu timing chi tiết.',
       findingsHeading: 'Phát hiện từ Rule Engine',
       noFindings: 'Không kích hoạt luật lỗi nào. Request hoạt động ổn.',
+      httpServerError: (status) =>
+        `Không có luật nghẽn hiệu năng nào bị kích hoạt, nhưng server trả lỗi HTTP ${status} (5xx). Kiểm tra log và stack trace phía backend.`,
+      httpClientError: (status) =>
+        `Không có luật nghẽn hiệu năng nào bị kích hoạt, nhưng request trả lỗi HTTP ${status} (4xx). Kiểm tra lại route, tham số hoặc quyền truy cập.`,
       sqlHeading: 'Truy vấn SQL đã chuẩn hóa',
       sqlTimes: (count) => `${count} lần`,
       headersHeading: 'Headers đã che bí mật',
@@ -778,13 +830,13 @@ const vi: Dictionary = {
   sqlTree: {
     emptyTitle: 'Phân tích Cây thực thi SQL Đa Hệ CSDL (Multi-DB)',
     emptySubtitle:
-      'Tự động nhận diện PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML và MySQL / MariaDB EXPLAIN FORMAT=JSON — chạy 100% cục bộ.',
-    uploadTitle: 'Kéo thả file .sqlplan, .xml hoặc .json kế hoạch thực thi vào đây',
+      'Tự động nhận diện PostgreSQL EXPLAIN JSON, SQL Server .sqlplan XML, MySQL / MariaDB EXPLAIN JSON và SQLite EXPLAIN QUERY PLAN — chạy 100% cục bộ.',
+    uploadTitle: 'Kéo thả file .sqlplan, .xml, .json hoặc .txt kế hoạch thực thi vào đây',
     uploadButton: 'Chọn file plan',
-    uploadHint: 'Hỗ trợ .sqlplan (SSMS), .xml, .json • Tối đa 5 MB',
-    pasteLabel: 'Hoặc dán trực tiếp dữ liệu EXPLAIN JSON / Showplan XML',
+    uploadHint: 'Hỗ trợ .sqlplan (SSMS), .xml, .json, .txt (SQLite) • Tối đa 5 MB',
+    pasteLabel: 'Hoặc dán trực tiếp EXPLAIN JSON, Showplan XML hoặc SQLite EXPLAIN QUERY PLAN',
     pastePlaceholder:
-      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}',
+      'PostgreSQL: [{"Plan": {"Node Type": "Hash Join", ...}}]\nSQL Server: <ShowPlanXML ...><BatchSequence>...</ShowPlanXML>\nMySQL/MariaDB: {"query_block": {"select_id": 1, ...}}\nSQLite: [{"id":2,"parent":0,"detail":"SCAN tasks"}] hoặc text QUERY PLAN',
     analyzeButton: 'Phân tích Kế hoạch SQL',
     samplePrefix: 'Nạp mẫu nhanh:',
     loadSample: 'Nạp mẫu',
@@ -799,6 +851,7 @@ const vi: Dictionary = {
       postgresql: 'PostgreSQL',
       sqlserver: 'SQL Server',
       mysql: 'MySQL / MariaDB',
+      sqlite: 'SQLite',
     },
     exportGuideTitle: 'Cách xuất Execution Plan từ công cụ Database',
     exportHints: {
@@ -814,18 +867,24 @@ const vi: Dictionary = {
         label: 'MySQL / MariaDB',
         command: 'EXPLAIN FORMAT=JSON SELECT ...;',
       },
+      sqlite: {
+        label: 'SQLite',
+        command: 'EXPLAIN QUERY PLAN SELECT ...; (JSON rows hoặc text CLI)',
+      },
     },
     errors: {
       EMPTY_INPUT: 'Dữ liệu kế hoạch SQL đang trống.',
-      INVALID_JSON: 'Dữ liệu không đúng định dạng JSON hoặc XML hợp lệ.',
+      INVALID_JSON: 'Dữ liệu không đúng định dạng JSON, XML hoặc text SQLite EXPLAIN QUERY PLAN.',
       INVALID_SCHEMA:
-        'Cấu trúc kế hoạch SQL không hợp lệ (cần PostgreSQL JSON, SQL Server .sqlplan XML hoặc MySQL FORMAT=JSON).',
+        'Cấu trúc kế hoạch SQL không hợp lệ (cần PostgreSQL JSON, SQL Server .sqlplan XML, MySQL FORMAT=JSON hoặc SQLite EXPLAIN QUERY PLAN).',
       TOO_LARGE: 'File kế hoạch SQL vượt quá giới hạn 5 MB trên trình duyệt.',
     },
     bottleneckBadge: (pct) => `NGHẼN: ${pct}% thời gian`,
+    scanWarnBadge: 'Quét toàn bảng',
     mismatchBadge: 'Lệch ước lượng dòng',
     indexedBadge: 'Quét qua Index',
     okBadge: 'Node thực thi',
+    sqliteStrategyHint: 'Kế hoạch SQLite (chỉ chiến lược quét • không có ms/dòng)',
     rowsRemoved: (count) => `đã lọc bỏ: ${count} dòng`,
     estVsActual: (est, actual) => `ước tính: ${est} vs thực tế: ${actual}`,
     inspector: {
@@ -908,6 +967,7 @@ const vi: Dictionary = {
   snapshot: {
     loading: 'Đang tải bản chụp được chia sẻ...',
     readOnlyBadge: 'Bản chụp chia sẻ • Chỉ đọc',
+    openAnalyzer: 'Phân tích file mới',
     backHome: 'Phân tích file của bạn',
     createdAt: 'Tạo lúc',
     expiresAt: 'Hết hạn',
@@ -918,11 +978,12 @@ const vi: Dictionary = {
     loadErrorTitle: 'Không tải được bản chụp',
     deleteHeading: 'Quyền quản lý bản chụp',
     ownerKeyFound: 'Máy này đang giữ chìa khóa xóa',
+    guestDeleteHint: 'Bạn là người tạo trên máy khác?',
     deleteButton: 'Xóa bản chụp',
     confirmDelete: 'Xác nhận xóa vĩnh viễn',
     cancel: 'Hủy',
     deleting: 'Đang xóa...',
-    manualTokenToggle: 'Nhập mã xóa thủ công',
+    manualTokenToggle: 'Nhập mã xóa',
     manualTokenPlaceholder: 'Dán deleteToken vào đây...',
     deletedTitle: 'Đã xóa vĩnh viễn bản chụp',
     deletedBody:
@@ -984,6 +1045,7 @@ const vi: Dictionary = {
       heavy: 'Payload nặng',
       slow: 'TTFB chậm',
       serverError: 'Lỗi 5xx',
+      clientError: 'Lỗi 4xx',
       ok: 'Ổn',
     },
     redactedHint: (count) => `Đã che ${count} bí mật`,

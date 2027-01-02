@@ -69,8 +69,16 @@
     - `collector/server.ts`: thêm `http://[::1]:3000` vào `DEFAULT_ALLOWED_ORIGINS` & lọc khóa prototype trong `stripForbiddenHeaders`.
   - Phủ kín 100% checklist ca biên Blueprint Mục 8 & Spec Bước 18b (`tests/explain-parser.test.ts`, `tests/api-snapshots.test.ts`, `tests/live-stream.test.ts`, `tests/middleware-snippets.test.ts`): đổi 1 ký tự `nanoid(10)` → `404`, `POST/GET` Multi-DB snapshot & chặn depth 65 → `400`, depth/node guards, XML comment/CDATA/entity/`>` trong thuộc tính, MySQL `union_result`/`grouping_operation`/subqueries → **`102/102` tests pass**.
 
+- **Fix UX giữ trạng thái chế độ & tab khi refresh + Nâng cấp Rule Engine 2 tầng cho dev local & production (sau Bước 19, chưa commit):**
+  - Tạo `src/hooks/useWorkspaceNav.ts` (~75 dòng, dùng `useSyncExternalStore` + `localStorage` giống `useLocale.ts`) để giữ nguyên `mode` (`public` | `live`) và `activeTab` (`import` | `waterfall` | `sql`) sau khi refresh; nối vào `src/app/page.tsx` và cập nhật `docs/specs/ui-flows.md`.
+  - Nâng cấp `src/lib/core/rules.ts` & `docs/specs/rules-spec.md`:
+    - `normalizeSqlTemplate`: xử lý thêm dấu `;` cuối, `@p0` (SQL Server/EF Core), `:param` (named), và gom `IN (?, ?, ?)` → `IN (?)`.
+    - `N_PLUS_ONE_SQL` 2 tầng + bỏ qua lệnh giao dịch/hệ thống (`BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`, `PRAGMA`, `SET ...`, `SELECT 1`, `DEALLOCATE`): bắt ngay cả khi DB local ít dòng hoặc ORM logger gửi `0ms` (`warning` khi `count >= 5`, `critical` khi `totalDurationMs >= 100ms` hoặc `count >= 20` hoặc `span.durationMs >= 300ms`).
+    - `SEQ_SCAN_HEAVY` 2 tầng: `critical` (`>= 30%` & `rowsRemoved > 1000`) và `warning` (`>= 50%` & `rowsRemoved >= 100`, tránh báo giả bảng siêu nhỏ `< 100` dòng).
+  - Nâng cấp UI & Chẩn đoán 100% cục bộ (`VI/EN`): `LiveStreamView.tsx` phân biệt badge đỏ (`critical`) / vàng (`warning`) cho N+1, bổ sung badge vàng `Lỗi 4xx` (`4xx Error`) cho HTTP `400–499` & đồng bộ màu cột số SQL (`warning` vàng / `critical` đỏ); `SpanInspector.tsx` phân biệt 3 trạng thái khi `findings.length === 0` (`>= 500` khung đỏ, `>= 400` khung vàng, `< 400` khung xanh); `SnapshotDeleteCard.tsx` ẩn khung/nút nhập mã thủ công ở máy chủ và thu gọn thành dòng footer nhỏ ở máy khách; `SnapshotViewer.tsx` đổi nút góc trên thành `Phân tích file mới` mở tab mới (`target="_blank"`); mở rộng Tab 3 (`explain-parser.ts`, `rules.ts`, `finding-diagnosis.ts`, `validation.ts`, `SqlTreeView`, `PlanNodeCard`, `SqlInspector`, `layout.ts`, `useSqlExplain.ts`, `samples/sqlite-slow-plan.json`) hỗ trợ hệ DB thứ 4 **SQLite (`EXPLAIN QUERY PLAN` cả JSON rows, CLI tree và pipe tabular)** kèm bắt `Full Table Scan (SQLite)` & `Automatic Index Scan`; truyền `dialect` Multi-DB vào `CompactAISummary` & `src/lib/ai/prompts.ts` để AI chẩn đoán chuẩn đúng hệ DB (SQL Server T-SQL, PostgreSQL, MySQL, SQLite); tạo `src/lib/finding-diagnosis.ts` & `src/components/ui/FindingCard.tsx`; bổ sung unit tests (`112/112` pass) & cập nhật `docs/99-ghi-chu/kinh-nghiem-va-cai-dat.md`.
+
 ## Đang sửa dở
-- Toàn bộ Phase 1–4 đến hết **Bước 19** đã merge sạch vào `develop` (`102/102` tests pass, working tree sạch). Sẵn sàng test thực chiến toàn bộ web rồi tách **Bước 20** (20a Favicon/OG + GitHub open-source files → 20b Landing Page `/` & `/app` → 20c Desktop Release & Demo GIF/Video). Chưa đụng vào `docs/references/figma-ui/`.
+- Toàn bộ Phase 1–4 đến hết **Bước 19** cộng đợt nâng cấp thực chiến **Bước 19b** (giữ trạng thái tab khi F5, Rule Engine 2 tầng + Chẩn đoán cục bộ `FindingCard`, UX 4xx/5xx & Snapshot `/s/[id]`, hỗ trợ **SQLite `EXPLAIN QUERY PLAN`** & `dialect` Multi-DB cho AI Diagnosis) đã commit & merge sạch vào `develop` (`112/112` tests pass). Chưa push / chưa merge `main` để chờ phiên chiều chạy tổng rà soát (`code-review-gate`, `security-audit`, `simplify-codebase`). Chưa đụng vào `docs/references/figma-ui/`.
 
 ## Quyết định kỹ thuật
 - **UI mẫu:** `docs/references/figma-ui/` (Vite/React từ Figma Make) chỉ dùng tham khảo UI/CSS/màu sắc, không chạy trực tiếp làm app chính.
@@ -89,14 +97,14 @@
 - **Encoding & CLI:** UTF-8 KHÔNG BOM; lệnh trên Windows PowerShell dùng `npm.cmd` / `npx.cmd`.
 
 ## Lệnh test gần nhất
-- `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
 - `npx.cmd tsc --noEmit` -> exit `0`.
 - `npm.cmd run typecheck:collector` -> exit `0`.
-- `npx.cmd vitest run` -> exit `0`, `14 passed (14)` (`102 passed (102)`: phủ kín toàn bộ checklist ca biên Blueprint Mục 8 + Multi-DB depth/node guards + malformed live-stream + snapshot 1-char tamper).
+- `npm.cmd run lint` -> exit `0` (0 errors, 0 warnings).
+- `npx.cmd vitest run` -> exit `0`, `15 passed (15)` (`112 passed (112)`).
 - `npm.cmd run build` -> exit `0` (Next.js 16.5.3 Turbopack build sạch 7/7 trang).
 
 ## Bước tiếp theo
-1. Người dùng test thực chiến toàn bộ 4 luồng chính trên web (HAR/Redaction, Waterfall/AI, Multi-DB SQL Plan, Live Stream, Share `/s/[id]`).
+1. **Phiên chiều — Tổng rà soát trước Bước 20:** Chạy bộ skill `code-review-gate` (review code & chức năng), `security-audit` (kiểm thử bảo mật), `simplify-codebase` (tìm code dư thừa / trùng lặp / dead code) rồi vá sạch trước khi push & merge `main`.
 2. **Bước 20a:** Đổi Favicon + OpenGraph image NetLens, tạo bộ file GitHub chuẩn (`LICENSE` MIT, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md`, `README.vi.md` + CI/shields.io badges).
 3. **Bước 20b:** Dựng Landing Page phong cách Pilune tại `/` (chuyển Analyzer sang `/app`, giữ `/s/[id]`).
 4. **Bước 20c:** Đóng gói Desktop (Tauri/Electron nhúng sẵn Local Collector) phát hành lên GitHub Releases + quay GIF/Video demo + merge `main` deploy Vercel Production.

@@ -4,6 +4,7 @@
 
 ## 1. Quy ước chung
 - **Ngôn ngữ `EN / VI`:** Nút toggle gọn trên Topbar (mặc định `EN`, lưu `localStorage`), dùng từ điển nhẹ `src/lib/i18n.ts` (0 thư viện ngoài, không đổi URL).
+- **Giữ trạng thái điều hướng khi refresh:** Chế độ làm việc (`mode`: `public` | `live`) và tab đang mở (`import` | `waterfall` | `sql`) được lưu trong `localStorage` qua `src/hooks/useWorkspaceNav.ts` (dùng `useSyncExternalStore` tương tự `useLocale.ts`), đảm bảo F5 ở **Local Live Stream** hoặc bất kỳ tab nào không bị nhảy về Tab 1.
 - **4 trạng thái chuẩn:** Mọi luồng xử lý Worker / API đều xử lý đủ `idle` → `loading` → `success` / `error`.
 - **Cấu trúc gọn:** `src/app/page.tsx` < 100 dòng; primitive dùng chung đặt tại `src/components/ui/`; mỗi component ≤ ~180 dòng.
 

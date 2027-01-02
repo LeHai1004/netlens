@@ -42,13 +42,24 @@ describe('validation schemas & prompts', () => {
     expect(invalid.success).toBe(false);
   });
 
-  it('builds localized prompts for en and vi', () => {
+  it('builds localized prompts for en and vi and propagates Multi-DB SQL dialect', () => {
     const enPrompt = buildDiagnosisPrompts(sampleSummary, 'en');
     const viPrompt = buildDiagnosisPrompts(sampleSummary, 'vi');
 
     expect(enPrompt.systemPrompt).toContain('English');
     expect(viPrompt.systemPrompt).toContain('Vietnamese');
     expect(viPrompt.userPrompt).toContain('SEQ_SCAN_HEAVY');
+
+    const sqlServerPrompt = buildDiagnosisPrompts(
+      { ...sampleSummary, dialect: 'sqlserver' },
+      'vi'
+    );
+    expect(sqlServerPrompt.systemPrompt).toContain(
+      'Microsoft SQL Server (T-SQL)'
+    );
+    expect(sqlServerPrompt.userPrompt).toContain(
+      'Database dialect: Microsoft SQL Server (T-SQL)'
+    );
   });
 
   it('strips markdown json fences cleanly', () => {

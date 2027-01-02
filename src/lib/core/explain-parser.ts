@@ -986,7 +986,397 @@ function buildMysqlQueryBlock(
 }
 
 // ============================================================================
-// 4. Unified Multi-DB Entrypoint
+// 4. SQLite EXPLAIN QUERY PLAN (JSON rows & CLI text / tree output)
+// ============================================================================
+
+interface SqliteRawRow {
+  rowKey: number;
+  rawId: number;
+  rawParent: number;
+  detail: string;
+}
+
+const SQLITE_TEXT_KEYWORD_RE =
+  /^(?:QUERY\s+PLAN\b|SCAN\b|SEARCH\b|USE\s+TEMP\s+B-TREE\b|COMPOUND\b|LEFT-MOST\s+SUBQUERY\b|CO-ROUTINE\b|MATERIALIZE\b|MULTI-INDEX\b|MERGE\b|UNION\b|EXCEPT\b|INTERSECT\b|SCALAR\s+SUBQUERY\b|CORRELATED\s+SCALAR\s+SUBQUERY\b|LIST\s+SUBQUERY\b)/i;
+
+const SQLITE_TREE_PREFIX_RE = /^(?:[|\u2502\s]*)(?:\|--|`--|\u251c\u2500\u2500|\u2514\u2500\u2500|\+-|\\-)\s*(.+)$/;
+const SQLITE_TABULAR_ROW_RE = /^(\d+)\s*[|\t]\s*(\d+)\s*[|\t]\s*(\d+)\s*[|\t]\s*(.+)$/;
+const SQLITE_HEADER_LINE_RE =
+  /^(?:QUERY\s+PLAN|id\s*[|\t]\s*parent\s*[|\t]\s*notused\s*[|\t]\s*detail|selectid\s*[|\t]\s*order\s*[|\t]\s*from\s*[|\t]\s*detail|[-+=\s|]+)$/i;
+
+function isSqliteJsonArray(value: unknown): value is Record<string, unknown>[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    return false;
+  }
+  const first = value[0];
+  if (!isRecord(first) || typeof first['detail'] !== 'string') {
+    return false;
+  }
+  return value.every(
+    (item) => isRecord(item) && typeof item['detail'] === 'string'
+  );
+}
+
+function looksLikeSqliteExplainText(raw: string): boolean {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return false;
+  }
+
+  let matchedSignals = 0;
+  for (const line of lines.slice(0, 20)) {
+    if (SQLITE_HEADER_LINE_RE.test(line)) {
+      if (/^QUERY\s+PLAN$/i.test(line) || /notused/i.test(line)) {
+        matchedSignals += 2;
+      }
+      continue;
+    }
+    if (SQLITE_TABULAR_ROW_RE.test(line)) {
+      const m = line.match(SQLITE_TABULAR_ROW_RE);
+      if (m && SQLITE_TEXT_KEYWORD_RE.test(m[4].trim())) {
+        matchedSignals += 2;
+      }
+      continue;
+    }
+    const treeMatch = line.match(SQLITE_TREE_PREFIX_RE);
+    if (treeMatch && SQLITE_TEXT_KEYWORD_RE.test(treeMatch[1].trim())) {
+      matchedSignals += 2;
+      continue;
+    }
+    if (SQLITE_TEXT_KEYWORD_RE.test(line)) {
+      matchedSignals += 1;
+    }
+  }
+
+  return matchedSignals >= 1;
+}
+
+function extractSqliteRelation(afterVerb: string): string | undefined {
+  const cleaned = afterVerb.trim().replace(/^TABLE\s+/i, '');
+  if (
+    /^(?:SUBQUERY|CONSTANT\s+ROW|MATERIALIZE|CO-ROUTINE)\b/i.test(cleaned)
+  ) {
+    return undefined;
+  }
+  const match = cleaned.match(/^["`\[]?([\w.-]+)["`\]]?/);
+  const name = match?.[1]?.trim();
+  return name ? name.slice(0, 256) : undefined;
+}
+
+function classifySqliteDetail(rawDetail: string): {
+  nodeType: string;
+  relation?: string;
+} {
+  const detail = rawDetail.trim().replace(/\s+/g, ' ');
+
+  if (/^SCAN\b/i.test(detail)) {
+    const rest = detail.slice(4).trim();
+    const relation = extractSqliteRelation(rest);
+
+    if (/\bUSING\s+AUTOMATIC\b/i.test(rest)) {
+      return { nodeType: 'Automatic Index Scan', relation };
+    }
+    if (/\bUSING\s+COVERING\s+INDEX\b/i.test(rest)) {
+      return { nodeType: 'Covering Index Scan', relation };
+    }
+    if (
+      /\bUSING\s+(?:INTEGER\s+PRIMARY\s+KEY|PRIMARY\s+KEY|INDEX)\b/i.test(rest)
+    ) {
+      return { nodeType: 'Index Scan', relation };
+    }
+    if (!relation) {
+      return { nodeType: detail.slice(0, 128) };
+    }
+    return { nodeType: 'Full Table Scan (SQLite)', relation };
+  }
+
+  if (/^SEARCH\b/i.test(detail)) {
+    const rest = detail.slice(6).trim();
+    const relation = extractSqliteRelation(rest);
+
+    if (/\bUSING\s+AUTOMATIC\b/i.test(rest)) {
+      return { nodeType: 'Automatic Index Scan', relation };
+    }
+    if (/\bUSING\s+COVERING\s+INDEX\b/i.test(rest)) {
+      return { nodeType: 'Covering Index Search', relation };
+    }
+    if (/\bUSING\s+(?:INTEGER\s+PRIMARY\s+KEY|PRIMARY\s+KEY)\b/i.test(rest)) {
+      return { nodeType: 'Primary Key Search', relation };
+    }
+    if (/\bUSING\s+INDEX\b/i.test(rest)) {
+      return { nodeType: 'Index Search', relation };
+    }
+    return { nodeType: 'Table Search (SQLite)', relation };
+  }
+
+  const tempBtreeMatch = detail.match(/^USE\s+TEMP\s+B-TREE\s+FOR\s+(.+)$/i);
+  if (tempBtreeMatch) {
+    const purpose = tempBtreeMatch[1].trim();
+    const label = /ORDER\s+BY/i.test(purpose)
+      ? `Temp B-Tree Sort (${purpose})`
+      : `Temp B-Tree (${purpose})`;
+    return { nodeType: label.slice(0, 128) };
+  }
+
+  return { nodeType: detail.slice(0, 128) || 'SQLite Step' };
+}
+
+function buildSqliteTreeFromRows(
+  rows: SqliteRawRow[]
+): AsyncResult<PlanNode, ParseError> {
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      error: {
+        code: 'EMPTY_INPUT',
+        message: 'SQLite EXPLAIN QUERY PLAN contains no plan steps.',
+      },
+    };
+  }
+
+  if (rows.length > MAX_PLAN_NODES) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_SCHEMA',
+        message: `SQLite EXPLAIN QUERY PLAN exceeds the ${MAX_PLAN_NODES.toLocaleString('en-US')}-node limit.`,
+      },
+    };
+  }
+
+  // Map rawId -> first matching rowKey when rawIds are distinct (> 0)
+  const idToRowKey = new Map<number, number>();
+  for (const row of rows) {
+    if (row.rawId > 0 && !idToRowKey.has(row.rawId)) {
+      idToRowKey.set(row.rawId, row.rowKey);
+    }
+  }
+
+  const childrenByParentKey = new Map<number, SqliteRawRow[]>();
+  const topLevelRows: SqliteRawRow[] = [];
+
+  for (const row of rows) {
+    const parentKey =
+      row.rawParent > 0 ? idToRowKey.get(row.rawParent) : undefined;
+    if (parentKey !== undefined && parentKey !== row.rowKey) {
+      const bucket = childrenByParentKey.get(parentKey);
+      if (bucket) {
+        bucket.push(row);
+      } else {
+        childrenByParentKey.set(parentKey, [row]);
+      }
+    } else {
+      topLevelRows.push(row);
+    }
+  }
+
+  if (topLevelRows.length === 0) {
+    topLevelRows.push(rows[0]);
+  }
+
+  const nextId = createIdGenerator();
+  const visited = new Set<number>();
+
+  const buildNode = (
+    row: SqliteRawRow,
+    depth: number
+  ): AsyncResult<PlanNode, ParseError> => {
+    if (depth > MAX_EXPLAIN_DEPTH) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_SCHEMA',
+          message: `SQLite EXPLAIN QUERY PLAN exceeds maximum nesting depth of ${MAX_EXPLAIN_DEPTH}.`,
+        },
+      };
+    }
+
+    if (visited.has(row.rowKey)) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_SCHEMA',
+          message: 'SQLite EXPLAIN QUERY PLAN contains a cyclic parent reference.',
+        },
+      };
+    }
+    visited.add(row.rowKey);
+
+    const idRes = nextId();
+    if (!idRes.ok) {
+      return idRes;
+    }
+
+    const { nodeType, relation } = classifySqliteDetail(row.detail);
+    const childRows = (childrenByParentKey.get(row.rowKey) ?? []).slice(0, 64);
+    const children: PlanNode[] = [];
+
+    for (const childRow of childRows) {
+      const childRes = buildNode(childRow, depth + 1);
+      if (!childRes.ok) {
+        return childRes;
+      }
+      children.push(childRes.data);
+    }
+
+    return {
+      ok: true,
+      data: {
+        id: idRes.data,
+        nodeType,
+        ...(relation ? { relation } : {}),
+        dialect: 'sqlite',
+        isEstimated: true,
+        actualTimeMs: 0,
+        estRows: 0,
+        actualRows: 0,
+        bufferHits: 0,
+        diskReads: 0,
+        children,
+      },
+    };
+  };
+
+  if (topLevelRows.length === 1) {
+    return buildNode(topLevelRows[0], 1);
+  }
+
+  const rootIdRes = nextId();
+  if (!rootIdRes.ok) {
+    return rootIdRes;
+  }
+
+  const rootChildren: PlanNode[] = [];
+  for (const row of topLevelRows.slice(0, 64)) {
+    const childRes = buildNode(row, 2);
+    if (!childRes.ok) {
+      return childRes;
+    }
+    rootChildren.push(childRes.data);
+  }
+
+  return {
+    ok: true,
+    data: {
+      id: rootIdRes.data,
+      nodeType: 'QUERY PLAN',
+      dialect: 'sqlite',
+      isEstimated: true,
+      actualTimeMs: 0,
+      estRows: 0,
+      actualRows: 0,
+      bufferHits: 0,
+      diskReads: 0,
+      children: rootChildren,
+    },
+  };
+}
+
+function parseSqliteJsonRows(
+  rawRows: Record<string, unknown>[]
+): AsyncResult<PlanNode, ParseError> {
+  const rows: SqliteRawRow[] = [];
+
+  for (let i = 0; i < rawRows.length; i += 1) {
+    const item = rawRows[i];
+    const detail =
+      typeof item['detail'] === 'string' ? item['detail'].trim() : '';
+    if (!detail) {
+      continue;
+    }
+    const rawId = hasNumericValue(item['id'])
+      ? Math.round(toNonNegativeNumber(item['id']))
+      : i + 1;
+    const rawParent = hasNumericValue(item['parent'])
+      ? Math.round(toNonNegativeNumber(item['parent']))
+      : 0;
+
+    rows.push({
+      rowKey: i + 1,
+      rawId,
+      rawParent,
+      detail,
+    });
+  }
+
+  return buildSqliteTreeFromRows(rows);
+}
+
+function parseSqliteText(raw: string): AsyncResult<PlanNode, ParseError> {
+  const rawLines = raw.split(/\r?\n/);
+  const rows: SqliteRawRow[] = [];
+  const indentStack: Array<{ indent: number; rawId: number }> = [];
+  let seq = 0;
+
+  for (const originalLine of rawLines) {
+    const line = originalLine.replace(/\r$/, '');
+    const trimmed = line.trim();
+    if (!trimmed || SQLITE_HEADER_LINE_RE.test(trimmed)) {
+      continue;
+    }
+
+    const tabMatch = trimmed.match(SQLITE_TABULAR_ROW_RE);
+    if (tabMatch) {
+      seq += 1;
+      rows.push({
+        rowKey: seq,
+        rawId: Number(tabMatch[1]),
+        rawParent: Number(tabMatch[2]),
+        detail: tabMatch[4].trim(),
+      });
+      continue;
+    }
+
+    const treeMatch = line.match(
+      /^([|\u2502\s]*)(?:\|--|`--|\u251c\u2500\u2500|\u2514\u2500\u2500|\+-|\\-)\s*(.+)$/
+    );
+    if (treeMatch) {
+      const prefixLen = treeMatch[1].length;
+      const detail = treeMatch[2].trim();
+      if (!detail) continue;
+
+      while (
+        indentStack.length > 0 &&
+        indentStack[indentStack.length - 1].indent >= prefixLen
+      ) {
+        indentStack.pop();
+      }
+
+      seq += 1;
+      const rawParent =
+        indentStack.length > 0
+          ? indentStack[indentStack.length - 1].rawId
+          : 0;
+      rows.push({
+        rowKey: seq,
+        rawId: seq,
+        rawParent,
+        detail,
+      });
+      indentStack.push({ indent: prefixLen, rawId: seq });
+      continue;
+    }
+
+    if (SQLITE_TEXT_KEYWORD_RE.test(trimmed)) {
+      seq += 1;
+      rows.push({
+        rowKey: seq,
+        rawId: seq,
+        rawParent: 0,
+        detail: trimmed,
+      });
+    }
+  }
+
+  return buildSqliteTreeFromRows(rows);
+}
+
+// ============================================================================
+// 5. Unified Multi-DB Entrypoint
 // ============================================================================
 
 export function detectExplainDialect(
@@ -996,6 +1386,14 @@ export function detectExplainDialect(
     return plan.dialect;
   }
   const lower = plan.nodeType.toLowerCase();
+  if (
+    lower.includes('(sqlite)') ||
+    lower === 'query plan' ||
+    lower.includes('temp b-tree') ||
+    lower === 'automatic index scan'
+  ) {
+    return 'sqlite';
+  }
   if (
     lower.includes('(all)') ||
     lower.includes('(index)') ||
@@ -1053,12 +1451,16 @@ export function parseExplain(
     try {
       parsed = JSON.parse(trimmed);
     } catch {
+      // Auto-detect SQLite EXPLAIN QUERY PLAN text/tree output
+      if (looksLikeSqliteExplainText(trimmed)) {
+        return parseSqliteText(trimmed);
+      }
       return {
         ok: false,
         error: {
           code: 'INVALID_JSON',
           message:
-            'EXPLAIN input is not valid JSON (or SQL Server Execution Plan XML).',
+            'EXPLAIN input is not valid JSON, SQL Server Showplan XML, or SQLite EXPLAIN QUERY PLAN text.',
         },
       };
     }
@@ -1074,6 +1476,11 @@ export function parseExplain(
     };
   }
 
+  // Auto-detect SQLite EXPLAIN QUERY PLAN JSON rows
+  if (isSqliteJsonArray(parsed)) {
+    return parseSqliteJsonRows(parsed);
+  }
+
   // Auto-detect MySQL / MariaDB EXPLAIN FORMAT=JSON
   if (isRecord(parsed) && isRecord(parsed['query_block'])) {
     return buildMysqlQueryBlock(parsed['query_block'], createIdGenerator(), 1);
@@ -1087,7 +1494,7 @@ export function parseExplain(
       error: {
         code: 'INVALID_SCHEMA',
         message:
-          'Unsupported SQL plan structure. Expected PostgreSQL EXPLAIN JSON, MySQL EXPLAIN FORMAT=JSON, or SQL Server .sqlplan XML.',
+          'Unsupported SQL plan structure. Expected PostgreSQL EXPLAIN JSON, MySQL EXPLAIN FORMAT=JSON, SQL Server .sqlplan XML, or SQLite EXPLAIN QUERY PLAN.',
       },
     };
   }

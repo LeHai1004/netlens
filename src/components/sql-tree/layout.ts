@@ -43,9 +43,10 @@ export function getNodeTone(
   }
   const lower = node.nodeType.toLowerCase();
   if (
-    lower.includes('index') &&
+    (lower.includes('index') || lower.includes('primary key search')) &&
     !lower.includes('clustered index scan') &&
-    !lower.includes('full index scan')
+    !lower.includes('full index scan') &&
+    !lower.includes('automatic index')
   ) {
     return 'indexed';
   }
@@ -132,11 +133,16 @@ export function buildPlanFlowGraph(
     const sharePct =
       rootTimeMs > 0 ? Math.round((node.actualTimeMs / rootTimeMs) * 100) : 0;
 
+    const hasScanFinding = nodeFindings.some(
+      (f) => f.ruleId === 'SEQ_SCAN_HEAVY'
+    );
     const badgeText =
       tone === 'critical'
         ? dict.sqlTree.bottleneckBadge(sharePct)
         : tone === 'warning'
-          ? dict.sqlTree.mismatchBadge
+          ? hasScanFinding
+            ? dict.sqlTree.scanWarnBadge
+            : dict.sqlTree.mismatchBadge
           : tone === 'indexed'
             ? dict.sqlTree.indexedBadge
             : dict.sqlTree.okBadge;
