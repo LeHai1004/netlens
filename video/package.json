@@ -1,0 +1,23 @@
+{
+  "name": "netlens-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated Remotion studio for rendering the NetLens 1080p 60fps launch demo video.",
+  "scripts": {
+    "audio": "node scripts/generate-chill-audio.mjs",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts NetLensLaunch ../public/demo/netlens-demo.mp4 --codec=h264 --crf=21 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=160k",
+    "poster": "remotion still src/index.ts NetLensLaunch ../public/demo/netlens-demo-poster.jpg --frame=420 --image-format=jpeg --jpeg-quality=90",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.286",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.286"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}

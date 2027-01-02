@@ -3,16 +3,17 @@
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
-  --color-canvas: #09090b;
-  --color-panel: #111114;
-  --color-line: #27272a;
-  --color-muted: #a1a1aa;
+  --color-canvas: #07090e;
+  --color-panel: #0e121b;
+  --color-line: #1f2533;
+  --color-muted: #94a3b8;
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    scrollbar-color: #27272a #09090b;
+    scroll-behavior: smooth;
+    scrollbar-color: #272d3d #07090e;
     scrollbar-width: thin;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -33,37 +34,22 @@
     color: #ffffff;
   }
 
-  :where(a, button, input, [role="tab"]):focus-visible {
+  :where(a, button, input, textarea, [role="tab"]):focus-visible {
     outline: 2px solid #60a5fa;
     outline-offset: 2px;
   }
 }
 
-.nl-smooth-layer,
-.nl-stage-layer {
-  transition:
-    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 400ms ease;
-  will-change: transform, opacity;
-}
-
-.nl-float-badge {
-  transition:
-    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 420ms ease;
-  will-change: transform, opacity;
-}
-
-.nl-stagger-row {
+/* Smooth GPU scroll reveal — content stays visible by default when JS/observer is absent */
+.nl-reveal {
   opacity: 0;
-  transform: translate3d(0, 8px, 0);
+  transform: translate3d(0, 22px, 0);
   transition:
-    transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 320ms ease;
-  will-change: transform, opacity;
+    transform 620ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nl-stagger-row.is-active {
+.nl-reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
@@ -71,22 +57,30 @@
 .nl-waterfall-bar {
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nl-waterfall-bar.is-active {
   transform: scaleX(1);
 }
 
+.nl-interactive-card .nl-card-surface {
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.nl-interactive-card:hover .nl-card-surface {
+  transform: translate3d(0, -2px, 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .nl-smooth-layer,
-  .nl-stage-layer,
-  .nl-float-badge {
-    transition: opacity 140ms linear;
+  html {
+    scroll-behavior: auto;
   }
 
-  .nl-stagger-row {
+  .nl-reveal {
     opacity: 1;
     transform: none;
     transition: none;
@@ -95,5 +89,9 @@
   .nl-waterfall-bar {
     transform: scaleX(1);
     transition: none;
+  }
+
+  .nl-interactive-card:hover .nl-card-surface {
+    transform: none;
   }
 }

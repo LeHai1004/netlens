@@ -1,36 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, ShieldCheck } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Languages,
+  Play,
+  ShieldCheck,
+  Volume2,
+} from 'lucide-react';
 
 import { NetLensLogo } from '@/components/ui/NetLensLogo';
 import { useLocale } from '@/hooks/useLocale';
-import { type ChapterId, LANDING_COPY } from './landing-copy';
-
-// Lazy-load the interactive frosted-glass workbench panel so initial hero paint stays instant
-const StagePanel = dynamic(
-  () => import('./StagePanel').then((mod) => mod.StagePanel),
-  {
-    loading: () => (
-      <div className="relative flex w-full items-center justify-center py-4">
-        <div className="h-[340px] w-full animate-pulse rounded-3xl border border-white/10 bg-[#0b0e17]/70 backdrop-blur-md" />
-      </div>
-    ),
-  }
-);
+import { InstallAndFaqSection } from './InstallAndFaqSection';
+import { InteractiveRedactorSection } from './InteractiveRedactorSection';
+import { InteractiveSqlAndLiveSection } from './InteractiveSqlAndLiveSection';
+import { InteractiveWaterfallSection } from './InteractiveWaterfallSection';
+import { Reveal } from './Reveal';
 
 const GITHUB_URL = 'https://github.com/LeHai1004/netlens';
-
-const CHAPTER_IDS: readonly ChapterId[] = [
-  'hero',
-  'privacy',
-  'waterfall',
-  'sql',
-  'start',
-];
 
 function GitHubIcon({ className = 'size-4' }: { className?: string }) {
   return (
@@ -47,59 +37,31 @@ function GitHubIcon({ className = 'size-4' }: { className?: string }) {
 
 export function LandingPage() {
   const { locale, toggleLocale } = useLocale();
-  const copy = LANDING_COPY[locale];
-  const [activeChapter, setActiveChapter] = useState<ChapterId>('hero');
+  const isVi = locale === 'vi';
+  const [playingFilm, setPlayingFilm] = useState(false);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
 
-  const backdropRef = useRef<HTMLDivElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const activeChapterRef = useRef<ChapterId>('hero');
-
-  // Zero-re-render GPU scroll loop: mutates backdrop scale directly on ref & updates chapter only on discrete index changes
+  // Zero-re-render GPU scroll progress bar on top navbar
   useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
-
     let rafId = 0;
-    const syncScroll = () => {
+    const updateProgress = () => {
       rafId = 0;
-      const scrollY = window.scrollY;
-      const maxScroll = Math.max(
+      const bar = progressBarRef.current;
+      if (!bar) return;
+      const scrollable = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
-
-      if (!prefersReduced && backdropRef.current) {
-        const progress = Math.min(1, Math.max(0, scrollY / maxScroll));
-        const scale = 1 + progress * 0.06;
-        backdropRef.current.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`;
-      }
-
-      if (window.innerWidth >= 1024 && trackRef.current) {
-        const rect = trackRef.current.getBoundingClientRect();
-        const scrollable = Math.max(1, trackRef.current.offsetHeight - window.innerHeight);
-        const trackProgress = Math.min(
-          0.9999,
-          Math.max(0, -rect.top / scrollable)
-        );
-        const nextIdx = Math.min(
-          CHAPTER_IDS.length - 1,
-          Math.floor(trackProgress * CHAPTER_IDS.length)
-        );
-        const nextId = CHAPTER_IDS[nextIdx];
-        if (nextId !== activeChapterRef.current) {
-          activeChapterRef.current = nextId;
-          setActiveChapter(nextId);
-        }
-      }
+      const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
     };
 
     const onScroll = () => {
       if (rafId) return;
-      rafId = window.requestAnimationFrame(syncScroll);
+      rafId = window.requestAnimationFrame(updateProgress);
     };
 
-    syncScroll();
+    updateProgress();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
@@ -109,439 +71,276 @@ export function LandingPage() {
     };
   }, []);
 
-  const scrollToChapter = (id: ChapterId) => {
-    activeChapterRef.current = id;
-    setActiveChapter(id);
+  const navItems = [
+    { href: '#sandbox', label: isVi ? 'Thử Bảo mật' : 'Privacy Sandbox' },
+    { href: '#waterfall', label: 'Waterfall' },
+    { href: '#sql', label: isVi ? 'Cây SQL 4-DB' : '4-DB SQL Tree' },
+    { href: '#live-stream', label: 'Live Stream' },
+    { href: '#cai-dat', label: isVi ? 'Cài đặt' : 'Install' },
+  ];
 
-    if (window.innerWidth < 1024) {
-      const mobileEl = document.getElementById(`mobile-${id}`);
-      mobileEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-
-    if (trackRef.current) {
-      const idx = CHAPTER_IDS.indexOf(id);
-      const scrollable = Math.max(
-        0,
-        trackRef.current.offsetHeight - window.innerHeight
-      );
-      const targetRatio =
-        CHAPTER_IDS.length > 1
-          ? (idx + 0.15) / CHAPTER_IDS.length
-          : 0;
-      const top =
-        trackRef.current.offsetTop +
-        (idx === 0 ? 0 : idx === CHAPTER_IDS.length - 1 ? scrollable : targetRatio * scrollable);
-      window.scrollTo({ top, behavior: 'smooth' });
-    }
-  };
-
-  const chapter = copy.chapters[activeChapter];
-  const activeIndex = CHAPTER_IDS.indexOf(activeChapter);
+  const proofItems = isVi
+    ? [
+        { k: '0 byte', v: 'Gửi lên mạng khi phân tích' },
+        { k: '30 MB', v: 'File .har xử lý trong Web Worker' },
+        { k: '4 Hệ SQL', v: 'PostgreSQL · MSSQL · MySQL · SQLite' },
+        { k: '-99.6%', v: 'Nén token khi chẩn đoán AI' },
+        { k: '117 Tests', v: 'Kiểm thử tự động & bảo mật' },
+      ]
+    : [
+        { k: '0 bytes', v: 'Uploaded during local analysis' },
+        { k: '30 MB', v: '.har parsed inside Web Worker' },
+        { k: '4 Engines', v: 'PostgreSQL · MSSQL · MySQL · SQLite' },
+        { k: '-99.6%', v: 'AI summary token reduction' },
+        { k: '117 Tests', v: 'Automated core & security checks' },
+      ];
 
   return (
-    <div className="relative min-h-screen bg-[#07090e] text-zinc-100">
+    <div className="min-h-screen bg-[#07090e] text-zinc-100">
       <a
-        href="#main-stage"
+        href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-zinc-950"
       >
-        {copy.skipToContent}
+        {isVi ? 'Bỏ qua đến nội dung chính' : 'Skip to main content'}
       </a>
 
-      {/* Fixed Atmospheric Backdrop — single GPU layer, zero React re-renders */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div
-          ref={backdropRef}
-          className="relative h-full w-full will-change-transform [transform:translate3d(0,0,0)]"
-        >
-          <Image
-            src="/landing-backdrop.jpg"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            quality={85}
-            className="object-cover object-center opacity-90"
-          />
-        </div>
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#06080d]/85 via-[#06080d]/45 to-[#06080d]/55"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#06080d]/90 via-transparent to-[#06080d]/60"
-        />
-      </div>
-
-      {/* Live Interactive Top Telemetry Pills */}
-      <div className="fixed inset-x-0 top-3 z-30 hidden px-4 lg:block">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollToChapter('hero')}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] backdrop-blur-md transition-colors ${
-                activeChapter === 'hero'
-                  ? 'border-sky-400/45 bg-[#0d1422]/85 text-sky-200'
-                  : 'border-white/10 bg-[#0b0d14]/78 text-zinc-300 hover:border-white/20 hover:text-white'
-              }`}
-            >
-              <NetLensLogo className="size-4 shrink-0" />
-              <span>{copy.topBar.workerPill}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => scrollToChapter('privacy')}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] backdrop-blur-md transition-colors ${
-                activeChapter === 'privacy'
-                  ? 'border-emerald-400/50 bg-emerald-950/75 text-emerald-200'
-                  : 'border-white/10 bg-[#0b0d14]/78 text-emerald-300 hover:border-emerald-400/35'
-              }`}
-            >
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-              <span>{copy.topBar.privacyPill}</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = CHAPTER_IDS[(activeIndex + 1) % CHAPTER_IDS.length];
-              scrollToChapter(next);
-            }}
-            className="inline-flex items-center gap-2.5 rounded-full border border-sky-400/35 bg-[#0b0f1a]/88 px-4 py-1.5 font-mono text-xs text-zinc-100 shadow-lg backdrop-blur-md transition-colors hover:border-sky-400/60"
+      {/* Sticky Top Glass Navbar with GPU Scroll Hairline */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#07090e]/88 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <a
+            href="#top"
+            className="inline-flex shrink-0 items-center gap-2.5 text-sm font-bold tracking-tight text-white"
           >
-            <ShieldCheck
-              className="size-3.5 text-sky-400"
-              aria-hidden="true"
-            />
-            <span>{chapter.pillStatus}</span>
-            <span className="ml-1 text-[10px] text-zinc-400 tabular-nums">
-              {activeIndex + 1}/{CHAPTER_IDS.length}
-            </span>
-          </button>
+            <NetLensLogo className="size-7 shrink-0" />
+            <span>NetLens</span>
+          </a>
+
+          <nav
+            aria-label={isVi ? 'Điều hướng chính' : 'Primary navigation'}
+            className="hidden items-center gap-1 md:flex"
+          >
+            {navItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="rounded-full px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollToChapter('sql')}
-              className={`rounded-full border px-3 py-1.5 font-mono text-[11px] backdrop-blur-md transition-colors ${
-                activeChapter === 'sql'
-                  ? 'border-sky-400/45 bg-[#0d1422]/85 text-sky-200'
-                  : 'border-white/10 bg-[#0b0d14]/78 text-zinc-300 hover:border-white/20 hover:text-white'
-              }`}
-            >
-              {copy.topBar.enginesPill}
-            </button>
-
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full border border-white/10 bg-[#0b0d14]/78 px-3 py-1.5 font-mono text-[11px] text-zinc-300 backdrop-blur-md transition-colors hover:border-white/25 hover:text-white"
+              aria-label="GitHub"
+              className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white sm:inline-flex"
             >
-              {copy.topBar.openSourcePill}
+              <GitHubIcon className="size-3.5" />
+              <span>GitHub</span>
             </a>
+
+            <button
+              type="button"
+              onClick={toggleLocale}
+              aria-label={
+                isVi ? 'Switch to English' : 'Chuyển sang Tiếng Việt'
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+            >
+              <Languages className="size-3.5 text-sky-400" aria-hidden="true" />
+              <span>{isVi ? 'EN' : 'VI'}</span>
+            </button>
+
+            <Link
+              href="/app"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+            >
+              <span>{isVi ? 'Mở Web App' : 'Open App'}</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
-      </div>
 
-      {/* DESKTOP: Silky GPU Cross-Fade Sticky Storytelling Stage */}
-      <main id="main-stage" className="relative z-10">
+        {/* GPU Scroll Progress Hairline */}
         <div
-          ref={trackRef}
-          className="relative hidden h-[420vh] lg:block"
+          ref={progressBarRef}
+          aria-hidden="true"
+          style={{ transform: 'scaleX(0)' }}
+          className="h-[2px] w-full origin-left bg-gradient-to-r from-sky-400 via-blue-500 to-emerald-400"
+        />
+      </header>
+
+      <main id="main-content">
+        {/* SECTION 1: CINEMATIC HERO + INLINE INTERACTIVE 25s PRODUCT FILM */}
+        <section
+          id="top"
+          className="relative overflow-hidden pb-20 pt-14 sm:pb-24 sm:pt-20"
         >
-          <div className="sticky top-0 flex h-screen items-center">
-            <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] items-center gap-12 px-8 pb-16 pt-12">
-              {/* Left: Persistent GPU Cross-Fading Chapter Stack (zero DOM remounts) */}
-              <div className="grid items-center">
-                {CHAPTER_IDS.map((id, idx) => {
-                  const item = copy.chapters[id];
-                  const isActive = activeChapter === id;
-                  const isPast = idx < activeIndex;
-                  return (
-                    <div
-                      key={id}
-                      aria-hidden={!isActive}
-                      className={`nl-smooth-layer col-start-1 row-start-1 space-y-6 ${
-                        isActive
-                          ? 'pointer-events-auto opacity-100 translate-y-0'
-                          : isPast
-                            ? 'pointer-events-none opacity-0 -translate-y-4'
-                            : 'pointer-events-none opacity-0 translate-y-4'
-                      }`}
-                    >
-                      {id === 'hero' ? (
-                        <h1 className="text-balance text-5xl font-bold leading-[1.03] tracking-[-0.035em] text-white xl:text-[4.25rem]">
-                          {item.headline}
-                        </h1>
-                      ) : (
-                        <h2 className="text-balance text-5xl font-bold leading-[1.04] tracking-[-0.035em] text-white xl:text-[3.75rem]">
-                          {item.headline}
-                        </h2>
-                      )}
+          {/* Ambient radial spotlight — pure static CSS, 0 scroll repaint cost */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(37,99,235,0.18),rgba(16,185,129,0.06)_45%,transparent_75%)]"
+          />
 
-                      <p className="max-w-[48ch] text-pretty text-lg leading-relaxed text-zinc-200/85">
-                        {item.body}
-                      </p>
+          <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mx-auto max-w-4xl text-center">
+              <h1 className="text-balance text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-white sm:text-6xl lg:text-[4.25rem]">
+                {isVi
+                  ? 'Soi lỗi API chậm và cây SQL mà không gửi bí mật nào lên mạng.'
+                  : 'Debug slow APIs and SQL trees without uploading a single secret.'}
+              </h1>
 
-                      {id === 'hero' && (
-                        <div className="space-y-4 pt-2">
-                          <div className="flex flex-wrap items-center gap-4">
-                            <Link
-                              href="/app"
-                              tabIndex={isActive ? 0 : -1}
-                              className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
-                            >
-                              <span>{copy.heroActions.primaryCta}</span>
-                              <ArrowRight
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                            <Link
-                              href="/app?tab=sql"
-                              tabIndex={isActive ? 0 : -1}
-                              className="inline-flex items-center gap-1.5 border-b border-white/45 pb-0.5 text-sm font-medium text-white transition-colors hover:border-white hover:text-sky-200"
-                            >
-                              <span>{copy.heroActions.secondaryCta}</span>
-                            </Link>
-                          </div>
-                          <p className="flex items-center gap-2 text-xs text-zinc-300/80">
-                            <ChevronDown
-                              className="size-3.5 text-sky-300"
-                              aria-hidden="true"
-                            />
-                            <span>{copy.heroActions.scrollHint}</span>
-                          </p>
-                        </div>
-                      )}
+              <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-zinc-300/90 sm:text-lg">
+                {isVi
+                  ? 'NetLens phân tích file .har của Chrome DevTools và kế hoạch thực thi của 4 hệ SQL ngay trong Web Worker trình duyệt. Miễn phí, không cần đăng nhập, mã nguồn mở MIT.'
+                  : 'NetLens parses Chrome DevTools .har captures and 4-engine SQL execution plans right inside your browser Web Worker. Free, zero-auth, MIT open source.'}
+              </p>
 
-                      {id !== 'hero' && id !== 'start' && (
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            tabIndex={isActive ? 0 : -1}
-                            onClick={() =>
-                              scrollToChapter(
-                                CHAPTER_IDS[
-                                  Math.min(CHAPTER_IDS.length - 1, idx + 1)
-                                ]
-                              )
-                            }
-                            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:bg-white/[0.12]"
-                          >
-                            <span>
-                              {copy.chapters[CHAPTER_IDS[idx + 1]].pillStatus}
-                            </span>
-                            <ChevronDown
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              {/* Primary Hero Actions */}
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+                <Link
+                  href="/app"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-semibold text-zinc-950 shadow-[0_12px_36px_rgba(255,255,255,0.14)] transition-colors hover:bg-zinc-200"
+                >
+                  <span>{isVi ? 'Mở Web App ngay' : 'Launch Web App'}</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
 
-              {/* Right: Persistent Frosted Panel with GPU cross-fade (zero blur flicker) */}
-              <div className="flex items-center justify-end">
-                <StagePanel activeChapter={activeChapter} copy={copy.stage} />
+                <a
+                  href="#sandbox"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/18 bg-white/[0.05] px-6 py-3 text-sm font-medium text-white transition-colors hover:border-white/35 hover:bg-white/[0.1]"
+                >
+                  <span>{isVi ? 'Thử tương tác bên dưới' : 'Try Live Sandboxes'}</span>
+                  <ArrowDown className="size-4 text-sky-300" aria-hidden="true" />
+                </a>
+
+                <a
+                  href="#cai-dat"
+                  className="inline-flex min-h-12 items-center gap-1.5 px-3 text-sm font-medium text-zinc-300 transition-colors hover:text-white"
+                >
+                  <span>{isVi ? 'Cài đặt & Local Collector' : 'Install & Local Collector'}</span>
+                </a>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* MOBILE & TABLET (< lg): Clean vertical stacked chapters */}
-        <div className="space-y-16 px-4 pb-28 pt-10 sm:px-6 lg:hidden">
-          {CHAPTER_IDS.map((id) => {
-            const item = copy.chapters[id];
-            return (
-              <section
-                key={id}
-                id={`mobile-${id}`}
-                className="mx-auto max-w-2xl space-y-6"
-              >
-                <div className="space-y-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d14]/80 px-3 py-1 font-mono text-[11px] text-sky-200 backdrop-blur-md">
-                    {item.pillStatus}
-                  </span>
-                  {id === 'hero' ? (
-                    <h1 className="text-balance text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
-                      {item.headline}
-                    </h1>
-                  ) : (
-                    <h2 className="text-balance text-3xl font-bold leading-[1.08] tracking-[-0.025em] text-white sm:text-4xl">
-                      {item.headline}
-                    </h2>
-                  )}
-                  <p className="text-pretty text-base leading-relaxed text-zinc-200/85">
-                    {item.body}
-                  </p>
-                  {id === 'hero' && (
-                    <div className="flex flex-wrap items-center gap-4 pt-2">
-                      <Link
-                        href="/app"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
-                      >
-                        <span>{copy.heroActions.primaryCta}</span>
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </Link>
-                      <Link
-                        href="/app?tab=sql"
-                        className="inline-flex min-h-11 items-center border-b border-white/45 text-sm font-medium text-white"
-                      >
-                        {copy.heroActions.secondaryCta}
-                      </Link>
-                    </div>
-                  )}
+            {/* Inline Hero Product Film Theatre */}
+            <Reveal delayMs={80} className="mt-12 sm:mt-14">
+              <div className="overflow-hidden rounded-2xl border border-white/14 bg-[#0a0e18] shadow-[0_32px_100px_-20px_rgba(0,0,0,0.92)]">
+                {/* Browser Chrome Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0e1320] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-rose-400/80" />
+                    <span className="size-2.5 rounded-full bg-amber-400/80" />
+                    <span className="size-2.5 rounded-full bg-emerald-400/80" />
+                    <span className="ml-2 font-mono text-xs text-zinc-400">
+                      {isVi
+                        ? 'netlens-demo.mp4 · 25s · 1080p 60fps'
+                        : 'netlens-demo.mp4 · 25s · 1080p 60fps'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-300">
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                      <span>{isVi ? '0 byte rời máy' : '0 bytes uploaded'}</span>
+                    </span>
+                    <span className="hidden items-center gap-1.5 font-mono text-[11px] text-zinc-400 sm:inline-flex">
+                      <Volume2 className="size-3.5 text-sky-400" aria-hidden="true" />
+                      <span>{isVi ? 'Có nhạc nền lo-fi' : 'Lo-fi stereo audio'}</span>
+                    </span>
+                  </div>
                 </div>
 
-                <StagePanel
-                  activeChapter={id}
-                  copy={copy.stage}
-                  singleMode
-                />
-              </section>
-            );
-          })}
-        </div>
+                {/* 16:9 Stage — Click to Play Inline (zero bandwidth fetched until clicked) */}
+                <div className="relative aspect-video w-full bg-[#05080f]">
+                  {playingFilm ? (
+                    <video
+                      src="/demo/netlens-demo.mp4"
+                      poster="/demo/showcase-intro.jpg"
+                      controls
+                      autoPlay
+                      playsInline
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPlayingFilm(true)}
+                      aria-label={
+                        isVi
+                          ? 'Phát video giới thiệu NetLens 25 giây'
+                          : 'Play NetLens 25-second product film'
+                      }
+                      className="group relative block h-full w-full text-left"
+                    >
+                      <Image
+                        src="/demo/showcase-intro.jpg"
+                        alt={
+                          isVi
+                            ? 'Xem trước video giới thiệu NetLens 25 giây'
+                            : 'NetLens 25-second product film preview'
+                        }
+                        fill
+                        priority
+                        sizes="(max-width: 1152px) 100vw, 1152px"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.015]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#05080f]/80 via-[#05080f]/20 to-transparent" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                        <span className="inline-flex size-20 items-center justify-center rounded-full border border-white/30 bg-[#0b101d]/85 text-white shadow-[0_20px_50px_rgba(0,0,0,0.75)] backdrop-blur-md transition-transform duration-300 group-hover:scale-105 group-hover:border-sky-400/70">
+                          <Play
+                            className="ml-1 size-8 fill-current text-white"
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="rounded-full border border-white/20 bg-[#0b101d]/85 px-4 py-1.5 font-mono text-xs font-medium text-zinc-100 backdrop-blur-md">
+                          {isVi
+                            ? '▶ Bấm xem Phim Giới Thiệu 25s (1080p · Nhạc chill)'
+                            : '▶ Play 25s Product Film (1080p · 60fps · Lo-fi Audio)'}
+                        </span>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Reveal>
 
-        {/* Clean Open-Source Footer */}
-        <footer className="relative z-10 border-t border-white/10 bg-[#06080d]/85 pb-28 pt-10 backdrop-blur-md">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-zinc-400 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <NetLensLogo className="size-6 shrink-0" />
-              <span className="font-semibold text-zinc-100">NetLens</span>
-              <span aria-hidden="true" className="text-zinc-600">
-                ·
-              </span>
-              <span>{copy.footer.tagline}</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <a
-                href={`${GITHUB_URL}/blob/main/LICENSE`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-1.5 transition-colors hover:text-white"
-              >
-                {copy.footer.license}
-              </a>
-              <a
-                href={`${GITHUB_URL}/blob/main/SECURITY.md`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-1.5 transition-colors hover:text-white"
-              >
-                {copy.footer.security}
-              </a>
-              <a
-                href={`${GITHUB_URL}/blob/main/CONTRIBUTING.md`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-1.5 transition-colors hover:text-white"
-              >
-                {copy.footer.contributing}
-              </a>
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 py-1.5 transition-colors hover:text-white"
-              >
-                <GitHubIcon className="size-3.5" />
-                <span>GitHub</span>
-              </a>
-            </div>
+            {/* Verified Architecture Proof Strip */}
+            <Reveal delayMs={140} className="mt-10">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {proofItems.map((item) => (
+                  <div
+                    key={item.k}
+                    className="rounded-xl border border-white/[0.08] bg-[#0b0f19]/80 px-4 py-3.5"
+                  >
+                    <div className="font-mono text-lg font-bold text-white tabular-nums">
+                      {item.k}
+                    </div>
+                    <div className="mt-1 text-xs leading-snug text-zinc-400">
+                      {item.v}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
           </div>
-        </footer>
+        </section>
+
+        {/* SECTION 2: LIVE REDACTOR SANDBOX (REAL src/lib/core/redactor.ts) */}
+        <InteractiveRedactorSection locale={locale} />
+
+        {/* SECTION 3: INTERACTIVE CLICKABLE WATERFALL & SPAN INSPECTOR */}
+        <InteractiveWaterfallSection locale={locale} />
+
+        {/* SECTIONS 4, 5, 6: 4-DB SQL TREE + AI COMPRESSION + LIVE STREAM */}
+        <InteractiveSqlAndLiveSection locale={locale} />
+
+        {/* SECTIONS 7 & 8: COMPARISON + #cai-dat INSTALL HUB + FAQ + FOOTER */}
+        <InstallAndFaqSection locale={locale} />
       </main>
-
-      {/* Bottom Floating Obsidian Glass Dock */}
-      <nav
-        aria-label={copy.dock.ariaLabel}
-        className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-fit -translate-x-1/2"
-      >
-        <div className="flex items-center gap-1 rounded-full border border-white/14 bg-[#0b0d14]/88 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-lg sm:gap-1.5 sm:px-2.5">
-          <button
-            type="button"
-            onClick={() => scrollToChapter('hero')}
-            className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/[0.06]"
-          >
-            <NetLensLogo className="size-5 shrink-0" />
-            <span>NetLens</span>
-          </button>
-
-          <div className="hidden items-center gap-0.5 md:flex">
-            <button
-              type="button"
-              onClick={() => scrollToChapter('privacy')}
-              className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeChapter === 'privacy'
-                  ? 'bg-white/12 text-white'
-                  : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              {copy.dock.privacy}
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToChapter('sql')}
-              className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeChapter === 'sql'
-                  ? 'bg-white/12 text-white'
-                  : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              {copy.dock.sql}
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToChapter('start')}
-              className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeChapter === 'start'
-                  ? 'bg-white/12 text-white'
-                  : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              {copy.dock.start}
-            </button>
-          </div>
-
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={copy.dock.githubAria}
-            className="hidden min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white sm:inline-flex"
-          >
-            <GitHubIcon className="size-3.5" />
-            <span>{copy.dock.github}</span>
-          </a>
-
-          <button
-            type="button"
-            onClick={toggleLocale}
-            aria-label={copy.dock.toggleLocaleAria}
-            className="min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08] hover:text-white"
-          >
-            {copy.dock.toggleLocaleLabel}
-          </button>
-
-          <Link
-            href="/app"
-            className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
-          >
-            {copy.dock.launchApp}
-          </Link>
-        </div>
-      </nav>
     </div>
   );
 }

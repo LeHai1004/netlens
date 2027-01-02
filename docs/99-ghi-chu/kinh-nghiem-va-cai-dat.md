@@ -144,3 +144,56 @@ npm.cmd install -D vitest @types/node
 4. **Dùng đúng công cụ cho đúng bệnh Database:**
    - **Lỗi N+1 (1 API bắn hàng chục câu SQL giống nhau):** bắt bằng **Local Live Stream** + `DbCommandInterceptor` / ORM logger, sửa bằng `.Include()` / `JOIN` / batch `WHERE id IN (...)`.
    - **1 câu SQL đơn nhưng chạy chậm (Full Table Scan):** xuất **Execution Plan** (`.sqlplan` ở SQL Server, `EXPLAIN FORMAT=JSON` ở PostgreSQL/MySQL) thả vào **Tab 3 NetLens** để soi `Table Scan` / `Clustered Index Scan` / `Seq Scan` rồi đánh đúng `INDEX`.
+
+
+---
+
+## 6. Kinh nghiệm Thiết kế Landing Page, Hiệu ứng 60FPS, Bảo mật Audit & Video Demo (Đợt Audit & Bước 20)
+
+> Phần này tổng hợp trực tiếp những thứ đã **làm đi sửa lại nhiều lần** trong giai đoạn chốt sản phẩm NetLens để dự án sau làm chuẩn ngay từ lần đầu.
+
+### A. Giao diện & Chuyển động Landing Page (Chống "cà giật" & chống "nhạt")
+1. **Đừng lạm dụng `sticky` scroll-jack cho toàn bộ trang (nguyên nhân chính gây cảm giác "cà dựt cà dựt"):**
+   - *Sai lầm đã gặp:* Dựng 1 khung `h-[420vh]` với `position: sticky` ép người dùng cuộn chuột từng nấc trên Windows để đổi slide. Trên chuột bánh răng (mỗi nấc ~100px), trang có cảm giác đứng khựng vài nhịp rồi giật đột ngột sang slide khác, lại gây cảm giác trang bị ngắn và "đóng hộp".
+   - *Giải pháp thắng tuyệt đối:* Quay về **cuộn dọc tự nhiên của trình duyệt (native scroll)** kết hợp **IntersectionObserver reveal 1 lần** (`once: true`, chỉ animate `transform: translate3d` + `opacity` với đường cong `cubic-bezier(0.16, 1, 0.3, 1)`), và 1 thanh tiến độ GPU siêu mỏng (`scaleX`) dưới sticky navbar (cập nhật trực tiếp qua `ref` trong `requestAnimationFrame`, **0 React re-render khi cuộn**).
+2. **Không bao giờ gọi React `setState` trong listener `scroll` ở mỗi khung hình, không `key={activeTab}` ép remount DOM, không animate `filter: blur()` hay `backdrop-blur-2xl` lớn trên Windows:**
+   - `setState` theo từng frame cuộn khiến React diff lại cả cây component ở 60Hz → giật khung hình rõ rệt.
+   - `filter: blur()` động và nền ảnh `position: fixed` full-screen có scale liên tục ngốn repaint GPU trên laptop Windows; dùng nền radial gradient CSS tĩnh cho Hero sẽ mượt 120FPS ổn định.
+   - Khi làm hover card: **giữ khung ngoài đứng yên, chỉ nhấc lớp con bên trong** (`.nl-interactive-card:hover .nl-card-surface { transform: translate3d(0, -2px, 0) }`) để tránh rung giật con trỏ ở mép thẻ.
+3. **Biến Landing Page thành "Sân chơi tương tác thật" thay vì chỉ là ảnh tĩnh / text khô:**
+   - Nhờ tách `src/lib/core/` thành **Pure TypeScript**, trang chủ `/` gọi trực tiếp `redactUnknown()` thật cho người xem **tự gõ bí mật & bật/tắt 5 luật bảo mật** ngay tại trang chủ; cộng thêm Waterfall bấm soi từng dòng, cây SQL 4 hệ DB bấm chọn từng node, nút **Bắn request thử** Live Stream, bộ so sánh nén AI, hub `#cai-dat` đổi shell **Windows PowerShell / macOS-Linux**, và FAQ đóng mở.
+   - *Nguyên tắc:* Người dùng chỉ thốt *"wow"* khi họ **chạm tay bấm thử được ngay trong 5 giây đầu** mà không cần đăng nhập hay tải app.
+4. **Checklist thẩm mỹ `impeccable` chống giao diện "nhìn mùi AI" (`craft-floor`):**
+   - Không gắn nhãn kicker/eyebrow dư thừa phía trên mọi tiêu đề, không đánh số `01 / 02 / 03` trang trí vô nghĩa.
+   - Không lạm dụng chữ gradient cầu vồng hay 3 cột thẻ icon giống hệt nhau (thay bằng bố cục xen kẽ, kích cỡ rõ phân cấp).
+   - Luôn tôn trọng `@media (prefers-reduced-motion: reduce)` và chạy `impeccable detect --json` kiểm tra 0 lỗi trước khi chốt.
+   - Tắt biểu tượng chữ **N** góc dưới trái khi dev bằng `devIndicators: false` trong `next.config.ts` (nhớ khởi động lại `npm.cmd run dev` để nhận config mới).
+
+### B. Sản xuất Video Demo "xịn" không cần quay màn hình bằng tay
+1. **Với công cụ Dev / SaaS nhiều chữ UI & code, ưu tiên Remotion (React Motion 1080p 60fps) thay vì video AI tạo sinh:**
+   - Video AI dễ làm méo chữ kỹ thuật (`<REDACTED_JWT>`, câu SQL, số `ms`), còn **Remotion** render trực tiếp từ React/SVG nên nét từng pixel, dễ chỉnh sửa từng khung hình và 100% miễn phí.
+   - Luôn **cô lập thư mục `video/` hoàn toàn** (có `package.json`/`tsconfig.json` riêng, loại khỏi `tsconfig.json` gốc, `eslint.config.mjs`, `vitest.config.ts`, `.vercelignore`, `.gitignore`) để không làm nặng bundle Vercel.
+   - Nếu máy không tải được Chrome Headless Shell của Remotion (hoặc mạng chặn), truyền thẳng `--browser-executable="C:\Program Files\Google\Chrome\Application\chrome.exe"` dùng Chrome có sẵn trên máy.
+   - Nhạc nền lo-fi chill hoàn toàn có thể tổng hợp sạch bằng 1 script Node.js thuần 48kHz stereo (`video/scripts/generate-chill-audio.mjs`: Rhodes + pad low-pass + sub-bass + stereo reverb), sau đó ignore file `.wav` tạm trong `.gitignore` và chỉ giữ thành phẩm `.mp4` gọn (`~4.9 MB`).
+   - **Bắt buộc xuất vài frame ảnh tĩnh kiểm tra mắt thật trước khi chốt video:** Nhờ xem 5 frame check (`intro`, `privacy`, `waterfall`, `sql`, `outro`), mình phát hiện ngay lỗi rớt 1 chữ mồ côi (`ms.`, `Source.`) và lệch nhẹ tâm đường Bezier cây SQL để sửa chuẩn 100%.
+   - **Tải lười (Lazy Load) video trên Landing Page:** Hiện ảnh poster 1080p trước, chỉ mount thẻ `<video autoPlay>` khi người dùng bấm nút Play → giữ điểm tốc độ tải trang (LCP) tức thì (`0 byte` video tải trước).
+
+### C. Bảo mật & Logic cốt lõi rút ra từ Tổng Audit (Pre-Step 20)
+1. **Zod recursive schema (`z.lazy`) có thể bị stack-overflow DoS:**
+   - Validate độ sâu (`MAX_DEPTH <= 64`) và tổng số node (`<= 2,000`) bằng vòng lặp iterative **trước khi** cho Zod đệ quy duyệt payload.
+2. **Độ sâu đệ quy Redactor phải tính theo số tầng object + mảng lồng nhau:**
+   - Cây `PlanNode` sâu 64 tầng có cả object lẫn mảng `children[]` (mỗi tầng tăng `+2` depth) → đặt `MAX_REDACT_DEPTH = 64` bị dừng che từ tầng 33! Phải nâng lên `160` và viết test hồi quy đúng 64 tầng.
+3. **Cẩn thận Regex backtracking $O(N^3)$ (ReDoS) & Redactor phá chuỗi SQL có dấu `?`:**
+   - Regex trên input người dùng (SQLite tabular/header) không được lồng quantifier dễ bùng nổ; thêm fast-path kiểm tra dung lượng `5 MB` trước khi chạy parser.
+   - `redactUnknown` phải kiểm tra khớp URL param chặt (`URL_PARAM_CANDIDATE_RE` + khóa không chứa khoảng trắng) để không làm hỏng câu SQL tham số hóa (`WHERE id = ? AND status = ?`).
+4. **Phòng thủ Prompt Injection & Rò rỉ Header/Storage:**
+   - Bọc payload JSON gửi lên LLM trong thẻ `<untrusted_summary_json>` (escape `<`) kèm hướng dẫn chỉ xử lý như dữ liệu.
+   - Luôn có fallback in-memory cho hook đọc `localStorage` (`useLocale`, `useWorkspaceNav`) tránh crash ở chế độ duyệt ẩn danh chặn storage.
+   - React 19 ESLint (`react-hooks/immutability`) cấm gán biến `let count += 1` bên trong callback `.map()` của `useMemo` — dùng `.filter().length` thuần hàm.
+
+### D. Chuẩn hóa GitHub Open-Source & Ấn tượng Portfolio
+1. **Bộ file tối thiểu tạo độ tin cậy tức thì cho repo:** `README.md` (EN) + `README.vi.md` (VI), `docs/USER_GUIDE.md`, `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`.
+2. **Sửa tỷ lệ ngôn ngữ GitHub bị lệch bằng `.gitattributes`:** Đánh dấu `linguist-vendored` cho `.agents/**`, `.codex/**`, `docs/references/figma-ui/**`, `public/samples/**` để GitHub nhận diện đúng ngôn ngữ chính **TypeScript**.
+3. **Thương hiệu & OpenGraph tự động:** Tự thiết kế logo SVG gắn với đúng chủ đề dự án (tránh icon dấu tích chung chung), kèm `icon.svg`, `favicon.ico` đa cỡ, `apple-icon.tsx`, `opengraph-image.tsx` để khi dán link lên Facebook/LinkedIn/CV hiện ảnh preview chuyên nghiệp.
+4. **Bố cục README chuẩn showcase:** Badges CI/MIT/Stack/Test ở trên cùng → ảnh cover bấm xem Video Demo → bảng mục lục hướng dẫn nhanh → ảnh 1080p minh họa từng tính năng chính → lệnh Quick Start & Quality Gates.
+5. **Tránh bị GitHub Push Protection chặn khi viết dữ liệu giả lập (Secret Fixtures):** Tuyệt đối không viết chuỗi mẫu khớp đúng độ dài thật của secret thật (ví dụ `sk_live_` + 24 ký tự chữ/số sẽ bị GitHub Secret Scanning chặn push ngay lập tức). Luôn dùng tiền tố test rõ ràng như `sk_test_demo_0000000000` (vẫn khớp regex redactor nhưng an toàn tuyệt đối khi push).
