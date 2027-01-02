@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildSimulatedPayload,
+  canPollLocalCollector,
   createInitialDemoEvents,
   createLocalDemoEvent,
   formatEventTime,
@@ -11,7 +12,7 @@ import {
 } from '@/lib/live-stream';
 
 describe('live-stream helpers', () => {
-  it('allows polling only on HTTP loopback origins to avoid Mixed Content/CORS', () => {
+  it('distinguishes local HTTP loopback origins and allows secure HTTPS origins to reach Local Agent', () => {
     expect(isLocalHttpOrigin('http:', 'localhost')).toBe(true);
     expect(isLocalHttpOrigin('http:', '127.0.0.1')).toBe(true);
     expect(isLocalHttpOrigin('http:', '[::1]')).toBe(true);
@@ -19,6 +20,10 @@ describe('live-stream helpers', () => {
     expect(isLocalHttpOrigin('https:', 'netlens-three.vercel.app')).toBe(false);
     expect(isLocalHttpOrigin('https:', 'localhost')).toBe(false);
     expect(isLocalHttpOrigin('http:', '192.168.1.50')).toBe(false);
+
+    expect(canPollLocalCollector('http:', 'localhost')).toBe(true);
+    expect(canPollLocalCollector('https:', 'netlens-three.vercel.app')).toBe(true);
+    expect(canPollLocalCollector('http:', '192.168.1.50')).toBe(false);
   });
 
   it('validates collector /api/events payloads and rejects malformed responses', () => {

@@ -106,13 +106,13 @@ npm run dev
 
 Mở `http://localhost:3000`. Dự án có sẵn nút nạp mẫu nhanh (`slow-ecommerce.har` và 4 file mẫu PostgreSQL, SQL Server, MySQL, SQLite) để trải nghiệm ngay mà không cần cấu hình DB hay AI key.
 
-### 2. Bật Local Live Stream Collector (tùy chọn)
+### 2. Bật Local Live Stream (Không cần clone repo — Tải 1 file `.exe`)
 
-Mở terminal thứ hai (yêu cầu **Node.js 24+**):
+Bạn **không cần** clone repo hay cài Node.js để dùng Live Stream trực tiếp trên `https://netlens-three.vercel.app/app?mode=live`:
 
-```bash
-npm run collector
-```
+- **Windows:** Tải [`netlens-collector-win-x64.exe`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector-win-x64.exe) ở mục GitHub Releases rồi click đúp chạy. Agent tự bật cổng `127.0.0.1:3001` và mở thẳng trang Live Stream (Chrome / Edge / Firefox).
+- **macOS / Linux:** Tải 1 file [`netlens-collector.cjs`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector.cjs) và chạy `node netlens-collector.cjs`.
+- **Chạy từ mã nguồn (Node.js 24+):** Chạy `npm.cmd run collector` ở terminal thứ hai.
 
 Chuyển chế độ trên thanh trên cùng sang **Live Stream Cục bộ** và sao chép đoạn middleware cho backend của bạn (**ASP.NET Core + EF Core**, **Next.js**, **Express**, **FastAPI**, **Flask**, **Spring Boot**) trong khung **Kết nối nhanh Middleware**.
 

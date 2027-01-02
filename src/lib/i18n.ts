@@ -260,6 +260,8 @@ export interface Dictionary {
     hostedBannerBody: string;
     offlineBannerTitle: string;
     offlineBannerBody: string;
+    downloadExe: string;
+    downloadCjs: string;
     copyCmd: string;
     tableTitle: string;
     eventsCount: (count: number, max: number) => string;
@@ -611,10 +613,10 @@ const en: Dictionary = {
       'Inspect real-time HTTP requests and SQL N+1 patterns from your local dev server (RAM ring buffer of 200 events).',
     endpointLabel: 'Ingest Endpoint',
     status: {
-      connected: 'Connected • Polling 1.5s',
-      disconnected: 'Collector offline • Checking localhost (1.5s)',
+      connected: 'Connected • Live (127.0.0.1:3001)',
+      disconnected: 'Local Agent offline • Demo Mode (checking 1.5s)',
       paused: 'Stream paused',
-      hostedDemo: 'Hosted Demo Mode • Localhost polling disabled',
+      hostedDemo: 'Local Agent not running • Demo Mode (checking 1.5s)',
     },
     actions: {
       pause: 'Pause Stream',
@@ -623,12 +625,14 @@ const en: Dictionary = {
       simulate: 'Simulate Live Request',
       simulating: 'Sending...',
     },
-    hostedBannerTitle: 'Running on HTTPS (Demo Mode)',
+    hostedBannerTitle: 'Connect your local backend live right on this web app',
     hostedBannerBody:
-      'Browsers block HTTPS pages from polling http://127.0.0.1:3001 (Mixed Content / CORS). Click "Simulate Live Request" to test the deterministic engine here, or run NetLens locally for real-time capture:',
-    offlineBannerTitle: 'Local Collector is not running yet',
+      'No git clone or Node.js required. Download NetLens Local Agent (.exe), double-click to start 127.0.0.1:3001, and this page switches to Connected automatically on Chrome/Edge/Firefox—or click "Simulate Live Request" to preview with demo data:',
+    offlineBannerTitle: 'NetLens Local Agent is not running yet',
     offlineBannerBody:
-      'Start the standalone collector in a terminal to stream live traffic from your dev backend, or click "Simulate Live Request" to preview locally right away:',
+      'Double-click netlens-collector-win-x64.exe (no clone needed) or run the collector command below to capture live traffic from your dev backend:',
+    downloadExe: 'Download Windows Agent (.exe)',
+    downloadCjs: 'macOS / Linux (.cjs)',
     copyCmd: 'Copy',
     tableTitle: 'Live Request Stream',
     eventsCount: (count, max) => `${count} / ${max} events`,
@@ -986,10 +990,10 @@ const vi: Dictionary = {
       'Theo dõi trực tiếp request HTTP và lỗi SQL N+1 từ server dev trên máy cá nhân (bộ đệm RAM 200 sự kiện).',
     endpointLabel: 'Cổng nhận Log',
     status: {
-      connected: 'Đã kết nối • Polling 1.5s',
-      disconnected: 'Chưa bật Collector • Đang kiểm tra localhost (1.5s)',
+      connected: 'Đã kết nối • Live (127.0.0.1:3001)',
+      disconnected: 'Chưa bật Local Agent • Demo (đang dò 1.5s)',
       paused: 'Đã tạm dừng',
-      hostedDemo: 'Chế độ Demo (HTTPS) • Tắt gọi localhost',
+      hostedDemo: 'Chưa bật Local Agent • Demo (đang dò 1.5s)',
     },
     actions: {
       pause: 'Tạm dừng',
@@ -998,12 +1002,14 @@ const vi: Dictionary = {
       simulate: 'Giả lập Request',
       simulating: 'Đang gửi...',
     },
-    hostedBannerTitle: 'Đang chạy trên bản HTTPS (Chế độ Demo)',
+    hostedBannerTitle: 'Bắt log backend thật trực tiếp ngay trên trang web này',
     hostedBannerBody:
-      'Trình duyệt chặn trang HTTPS gọi về http://127.0.0.1:3001 (Mixed Content / CORS). Bấm "Giả lập Request" để thử ngay Rule Engine tại đây, hoặc chạy NetLens ở máy local để bắt log thật:',
-    offlineBannerTitle: 'Local Collector chưa được khởi chạy',
+      'Không cần clone repo hay cài Node.js. Tải NetLens Local Agent (.exe), click đúp để bật cổng 127.0.0.1:3001 — trang web này sẽ tự động nối xanh và nhận log thật trên Chrome/Edge/Firefox (hoặc bấm "Giả lập Request" để xem thử trước):',
+    offlineBannerTitle: 'NetLens Local Agent chưa được mở',
     offlineBannerBody:
-      'Bật máy chủ Collector trong terminal để nhận request thật từ backend dev, hoặc bấm "Giả lập Request" để xem thử luồng phân tích ngay:',
+      'Tải và click đúp netlens-collector-win-x64.exe (không cần clone) hoặc chạy lệnh collector bên dưới để nhận request thật từ backend dev:',
+    downloadExe: 'Tải Agent Windows (.exe)',
+    downloadCjs: 'macOS / Linux (.cjs)',
     copyCmd: 'Sao chép',
     tableTitle: 'Luồng Request trực tiếp',
     eventsCount: (count, max) => `${count} / ${max} sự kiện`,

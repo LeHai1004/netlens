@@ -538,4 +538,36 @@ describe('Local Collector HTTP handler (:3001)', () => {
     });
     expect(notFound.status).toBe(404);
   });
+
+  it('allows https://netlens-three.vercel.app with Private Network Access preflight and blocks unknown HTTPS origins', async () => {
+    const { handler } = createCollectorServer();
+
+    const pnaPreflight = await invokeHandler(handler, {
+      method: 'OPTIONS',
+      url: '/api/events',
+      headers: {
+        Host: '127.0.0.1:3001',
+        Origin: 'https://netlens-three.vercel.app',
+        'Access-Control-Request-Private-Network': 'true',
+      },
+    });
+    expect(pnaPreflight.status).toBe(204);
+    expect(pnaPreflight.headers['access-control-allow-origin']).toBe(
+      'https://netlens-three.vercel.app'
+    );
+    expect(pnaPreflight.headers['access-control-allow-private-network']).toBe(
+      'true'
+    );
+
+    const evilHttps = await invokeHandler(handler, {
+      method: 'OPTIONS',
+      url: '/api/events',
+      headers: {
+        Host: '127.0.0.1:3001',
+        Origin: 'https://evil-phishing.example.com',
+        'Access-Control-Request-Private-Network': 'true',
+      },
+    });
+    expect(evilHttps.status).toBe(403);
+  });
 });

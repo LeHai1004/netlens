@@ -38,13 +38,17 @@ Switch to **Tab 3 — SQL EXPLAIN Tree** (`/app?tab=sql`). NetLens automatically
 
 Use **Local Live Stream** to catch **N+1 SQL queries** and **Duplicate API Calls** while developing your backend locally—without tunnels or cloud APM agents.
 
-### Start the Loopback Collector (Node.js 24+)
+### Start the Loopback Agent (Zero Clone Needed)
+
+- **Windows (`.exe` — no Node.js or `git clone` required):** Download [`netlens-collector-win-x64.exe`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector-win-x64.exe) from GitHub Releases and double-click it. It starts `http://127.0.0.1:3001` and opens `https://netlens-three.vercel.app/app?mode=live` automatically.
+- **macOS / Linux (single file):** Download [`netlens-collector.cjs`](https://github.com/LeHai1004/netlens/releases/latest/download/netlens-collector.cjs) and run `node netlens-collector.cjs`.
+- **From source (Node.js 24+):**
 
 ```bash
 npm run collector
 ```
 
-- Listens strictly on `http://127.0.0.1:3001` (rejects non-loopback `Host` headers and cross-origin requests).
+- Listens strictly on `http://127.0.0.1:3001` (rejects non-loopback `Host` headers and unauthorized origins; supports Chrome/Edge Private Network Access for `https://netlens-three.vercel.app`).
 - Holds the latest **200 requests** in an in-memory FIFO ring buffer (never writes to disk).
 - Runs Layer-2 secret redaction and the deterministic N+1 Rule Engine locally.
 
